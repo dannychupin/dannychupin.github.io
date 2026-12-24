@@ -5,17 +5,51 @@ title: "Teaching and Talks"
 ## Teaching
 
 As a graduate student, I was a teaching assistant for a number of
-courses (undergraduate: Linear Algebra and Differential Equations,
-Multivariable Calculus, Differential Topology; graduate: Functional Analysis,
-Abstract Algebra).
+courses:
+
+### Undergraduate:
+- Linear Algebra and Differential Equations
+- Multivariable Calculus
+- Differential Topology
+
+### Graduate:
+- Functional Analysis
+- Abstract Algebra
 
 I was also an instructor of record for undergraduate Abstract Algebra for two summers.
-You can check out some of the exam materials and notes here.
+You can check out some of the materials from the summer 2023 session here:
+
+- [Syllabus](files/teaching/M113_Summer_2023_syllabus.pdf)
+- [Midterm 1](files/teaching/Math_113_Summer_2023_midterm1.pdf), [midterm 2](files/teaching/Math_113_Summer_2023_midterm2.pdf), and [final](files/teaching/Math_113_Summer_2023_final.pdf)
+- Notes [coming soon]
 
 
 ## Talk Notes
 
-One of the delights of being a student was hearing and giving talks in student seminars!
-Here are a few of mine that got into halfway decent shape:
+One of the delights of being a student was hearing and giving talks in learning seminars!
+Here are a few of mine that got into halfway decent shape.
+
+
+### 2022
+- Beilinson-Bernstein Localization---a more pictured and example-driven reprise of a much earlier attempt.
+
+### 2021
+
+### 2020
+- [Non-Abelian Poincare Duality](files/talks/Non_abelian_Poincare_duality.pdf)
+
+### 2019
+- [Kashiwara's Theorem and Verdier Duality for D-Modules](files/talks/Kashiwara_s_theorem_and_Verdier_duality_for_D_modules.pdf)
+- [Geometric Satake](files/talks/Global_Langlands_talk_on_Geometric_Satake.pdf)
+
+### 2018
+- [Orlov: Equivalences are Fourier-Mukai Transforms](files/talks/Orlov__equivalences_are_Fourier_Mukai_transforms.pdf)
+
+### 2017 and before
+- [Compactness and Orientability in Seiberg-Witten theory](files/talks/Compactness_and_Orientability_in_Seiberg_Witten_Talk_Fall_2017.pdf)
+- [Verdier Duality](files/talks/Verdier_Duality_Talk_Fall_2017.pdf)
+- [Toric Herzebruch-Riemann-Roch](files/talks/SAGS__Toric_HRR_theorem.pdf)
+- [Beilonson-Bernstein Localization](files/talks/Beilinson_Bernstein_Localization.pdf)
+
 
 

@@ -7,7 +7,7 @@ title: "Education"
 UC Berkeley, 2023.
 
 I enjoyed thinking about symplectic topology and algebraic geometry in the language of category theory.
-My [thesis](https://escholarship.org/uc/item/0x16d2tn) looked for conditions under which a category of sheaves with
+My [thesis](files/theses/berkeley_thesis.pdf) looked for conditions under which a category of sheaves with
 singular support on a union of Lagrangian pieces can be reconstructed from
 sheaves with singular support on those pieces.
 
@@ -15,7 +15,7 @@ sheaves with singular support on those pieces.
 
 UT Austin, 2016.
 
-I focused on math and physics, and wrote an expository thesis on the Atiyah-Singer index theorem.
+I focused on math and physics, and wrote an expository [thesis](files/theses/ut_thesis.pdf) on the Atiyah-Singer index theorem.
 It taught me that to be a geometer, I needed to become an analyst. So I switched to topology (and
 became a category theorist).
 

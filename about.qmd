@@ -4,7 +4,9 @@ title: "About"
 
 ## Introduction
 
-Huh.
+I grew up in Texas and moved to California for
+graduate school in math. Since my degree, I have
+been reorienting towards machine learning.
 
 ## Interests
 

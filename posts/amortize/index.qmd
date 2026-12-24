@@ -6,7 +6,7 @@ toc: true
 number-sections: true
 ---
 
-I've been thinking about Bengio et al's "Scientist AI" alternative to the dominant next-token + RL paradigm of LLM training (I'd like to try mathematizing it soon to see if I understand). It presents an ambitious Bayesian framework heavily based on the tool of approximate amortized inference, which it uses for both causal world-model generation from data, and for causal inference across such models.  It led me to realize that I actually don't know what approximate amortized computation is. Having thought about it, now I will try explaining it!
+I've been thinking about [Bengio et al](https://arxiv.org/abs/2502.15657)'s "Scientist AI" alternative to the dominant next-token + RL paradigm of LLM training (I'd like to try mathematizing it soon to see if I understand). It presents an ambitious Bayesian framework heavily based on the tool of approximate amortized inference, which it uses for both causal world-model generation from data, and for causal inference across such models.  It led me to realize that I actually don't know what approximate amortized computation is. Having thought about it, now I will try explaining it!
 
 ## Intuitive idea
 

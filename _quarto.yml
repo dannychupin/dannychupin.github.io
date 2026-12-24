@@ -1,8 +1,10 @@
 project:
   type: website
+  resources:
+    - "files/"
 
 website:
-  title: "Hello it's me"
+  title: "Hello it's me!"
   site-url: https://dannychupin.github.io
   navbar:
     left:

@@ -223,10 +223,10 @@ $$
 s_t = F(s_{t-1}, \epsilon_t, \theta).
 $$
 
-Since this is iterative in the state, $s_t$ is really just a function of $s_0$, which is itself drawn from some initial distribution $\rho_\theta(s_0)$---whose randomness we again just absorb into $\epsilon_0$---giving a final form
+Since this is iterative in the state, $s_t$ is really just a function of $s_0$, which is itself drawn from some initial distribution $\rho_\theta(s_0)$---whose randomness we again just absorb into an $\epsilon_0$---giving a final form
 
 $$
-\boxed{s_t = F(\epsilon_t, \theta)}.
+\boxed{s_t = F(\epsilon_{\leq t}, \theta)}.
 $$
 
 This says that there is a purely stochastic sequence $\epsilon_t|\epsilon_{t-1}\sim P_0$ that unrolls on its own, and functionally determines the actual states with the help of the parameter $\theta$. We may therefore replace
@@ -235,7 +235,7 @@ $$
 \tau \sim P_\theta \quad \Leftrightarrow \quad \epsilon \sim P_0, \, \tau=F(\epsilon,\theta)
 $$
 
-and write the objective as
+and put $\epsilon:=\epsilon_{\leq |\tau|}$ to write the objective as
 
 $$
 J(\theta) = \mathbb{E}_{\epsilon\sim P_0,\, \tau=F(\epsilon,\theta)}[U(\tau)].
@@ -267,7 +267,7 @@ This is **not** a policy gradient---instead of differentiating just through the 
 
 Policy gradient methods are remarkably general: the agent just needs to receive rewards and experience transitions, but needs no functional knowledge of how either is calculated. These quantities can be unknown, discountinuous, rely on complicated logic, etc; all optimization does in this case is differentiate the agent's log probabilities, and groove chains of decisions based on their global realized reward. It is how an agent can learn simply from experiencing an environment---real or simulated.
 
-Direct optimization, on the other hand, requires extensive, functional knowledge of the environment. It is the kind of knowledge necessary to simulate the environment---thus, if you have a simulation, you can consider direct optimization. That was the situation for my investing agent.
+Direct optimization, on the other hand, requires extensive, functional knowledge of the environment. It is the kind of knowledge necessary to simulate the environment---thus, if you have a simulation, you can consider direct optimization. That was the situation for my investing agent. However, implementing this (which I have not done) will require some adjustments: in particular, differentiable proxies for $R$ and $F$.
 
 ## Lessons
 
@@ -309,7 +309,7 @@ This is how `.rsample()` in PyTorch allows gradients to propagate, while `.sampl
    Working paper.
 
 
-[^1]: The main implementation issue is how to deal with the variable-length piece $x_{\leq t}$. One option is to use a transformer. Another option, which I actually chose, is to use of a recurrent neural network with persistent memory space $M_X$
+[^1]: The main implementation issue is how to deal with the variable-length piece $x_{\leq t}$. One option is to use a transformer. Another option, which is what I chose, is to use of a recurrent neural network with persistent memory space $M_X$
 
     $$
     \begin{aligned}
@@ -328,5 +328,5 @@ This is how `.rsample()` in PyTorch allows gradients to propagate, while `.sampl
 
 [^2]: This includes "terminal-only" utilities where reward is nonzero only at the very end.
 
-[^3]: They do, however, assume that you have access to the full states---which, as in the example above, is not always true, and so one must rework the architecture and theory for partially-observed environments.
+[^3]: They do, however, assume that you have access to the full states. As illustrated in the example above, this is not always true. So one must rework the architecture and theory for partially-observed environments (the result is something people call a POMDP).
 

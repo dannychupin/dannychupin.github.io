@@ -1,7 +1,7 @@
 ---
 title: "Anomaly detection #1: Where do neural state-space models come from?"
 date: "2026-12-5"
-categories: [Machine Learning, Time Series, Math]
+categories: [Machine Learning, Time Series, Mathematics]
 toc: true
 number-sections: true
 ---
