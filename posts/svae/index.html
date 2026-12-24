@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.43">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-12-05">
+
+<title>Anomaly detection #1: Where do neural state-space models come from? – Hello it’s me</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-d4d76bf8491c20bad77d141916dc28e1.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-6bd9cfa162949bde0a231f530c97869d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Hello it’s me</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../education.html"> 
+<span class="menu-text">Education</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../teaching.html"> 
+<span class="menu-text">Teaching</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../blog.html"> 
+<span class="menu-text">Blog</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/dannychupin"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#physics-latent-state-space-models-and-inference" id="toc-physics-latent-state-space-models-and-inference" class="nav-link active" data-scroll-target="#physics-latent-state-space-models-and-inference"><span class="header-section-number">1</span> Physics: latent state space models and inference</a></li>
+  <li><a href="#training" id="toc-training" class="nav-link" data-scroll-target="#training"><span class="header-section-number">2</span> Training</a></li>
+  <li><a href="#expressivity-latent-history-is-closer-to-the-true-state" id="toc-expressivity-latent-history-is-closer-to-the-true-state" class="nav-link" data-scroll-target="#expressivity-latent-history-is-closer-to-the-true-state"><span class="header-section-number">3</span> Expressivity: latent history is (closer to) the true state</a></li>
+  <li><a href="#summary-and-practical-concerns" id="toc-summary-and-practical-concerns" class="nav-link" data-scroll-target="#summary-and-practical-concerns"><span class="header-section-number">4</span> Summary and practical concerns</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Anomaly detection #1: Where do neural state-space models come from?</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">Machine Learning</div>
+    <div class="quarto-category">Time Series</div>
+    <div class="quarto-category">Math</div>
+  </div>
+  </div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 5, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>I wrote a document explaining in detail how state space models and their training objectives “naturally” arise for sequence modeling problems. It was long, and somewhat defeated the point I wanted to make: the ingredients and their justifications should fit on a few pages, and by following your nose on a few basic insights you could have invented them yourself. So I tried again, with more diagrams and fewer words.</p>
+<section id="physics-latent-state-space-models-and-inference" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="physics-latent-state-space-models-and-inference"><span class="header-section-number">1</span> Physics: latent state space models and inference</h2>
+<p>Suppose we have a physical system evolving in time—say, a spacecraft—and we periodically take measurements of it—position and velocity relative to Earth, battery level, processor temperature—using an array of sensors. Call the observations <span class="math inline">\(x_t \in X\)</span>, where <span class="math inline">\(\dim X\)</span> is the number of sensors. Our goal:</p>
+<p><span class="math display">\[
+\boxed{\text{predict } x_{t+1}\text{, given the history }x_{\leq t}\text{ so far.}}
+\]</span></p>
+<p>We should realize three things:</p>
+<p><strong>Thing #1: Our measurements are probably incomplete</strong>. The history <span class="math inline">\(x_{\leq t}\)</span>, let alone <span class="math inline">\(x_t\)</span> on its own, most likely does not contain enough information<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a>; the sensors we happen to have are more likely an accident of availability, and less likely a sufficient ensemble for specifying perfect initial conditions for unique time evolution.</p>
+<p>Observations do not evolve—<strong>states</strong> do. Positing that such states <span class="math inline">\(z_t\in Z\)</span> exist and evolve as a discrete dynamical system</p>
+<p><span class="math display">\[
+\begin{aligned}
+    e:Z&amp;\to Z\\
+    z_t&amp;\mapsto z_{t+1}
+\end{aligned}
+\]</span></p>
+<p>while producing our observations through a measurement process</p>
+<p><span class="math display">\[
+\begin{aligned}
+    m:Z&amp;\to X\\
+    z_t&amp;\mapsto x_t
+\end{aligned}
+\]</span></p>
+<p>produces the basic ontology of classical mechanics: a hidden/latent space model “upstairs” governing the smattering of observations that we get access to “downstairs.” In this picture, <span class="math inline">\(m\)</span> is a submersion: a projection onto a submanifold of observations inside <span class="math inline">\(X\)</span>, whose large fibers <span class="math inline">\(F_t := m^{-1}(x_t)\)</span> consist of all the possible states that explain <span class="math inline">\(x_t\)</span>.</p>
+<div id="fig-states" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-states-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/states.png" class="img-fluid figure-img" style="width:40.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-states-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: States evolve upstairs, measurement yields observations downstairs.
+</figcaption>
+</figure>
+</div>
+<p><strong>Thing #2: Our measurements are noisy</strong>. Measurement is apparently a set-valued function: we can make a number of distinct observations of seemingly the same state. Since we end up observing only one state each time, we encode this phenomenon by declaring <span class="math inline">\(m\)</span> to be a distribution-valued function</p>
+<p><span class="math display">\[
+m:Z\to \text{Dist}(X)
+\]</span></p>
+<p>that gives more probability mass <span class="math inline">\(m(x_t|z_t)\)</span> to observations that the mechanics of the universe and our sensors conspire to be likelier for us to make. Once we look, what we observe is a random sample drawn from <span class="math inline">\(m\)</span>.</p>
+<p><strong>Thing #3: States might be probabilistic too.</strong> Perhaps states are not classical, and have some fundamentally random component to their evolution. Thus we take evolution to be distribution-valued too:</p>
+<p><span class="math display">\[
+e: Z\to \text{Dist}(Z).
+\]</span></p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Philosophy
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Though I have so far presented one perspective, distributions in fact wear multiple metaphysical hats in this theory.</p>
+<ol type="1">
+<li><p>For one, they can reflect <strong>epistemic uncertainty</strong> that humans have about the outcomes of measurement and state evolution. Human discernment is limited to macrostates, which are collections of distinct (micro)states. Even if microstates evolve deterministically under <span class="math inline">\(e:Z\to Z\)</span>, the way the individual microstates constituting a starting macrostate bleed into different future macrostates produces the appearance of randomness to humans:</p>
+<p><span class="math display">\[
+e_\text{appear}:\text{Macro}(Z) \to \text{Dist}(\text{Macro}(Z)),
+\]</span></p>
+<p>And similarly</p>
+<p><span class="math display">\[
+m_\text{appear}: \text{Macro}(Z) \to \text{Dist}(X).
+\]</span></p>
+<p>In this set-up, the uncertainty is ontologically nonexistent; it is purely a feature of the beliefs of creatures with limited perception.</p></li>
+<li><p>They can also reflect <strong>ontological uncertainty</strong> that the universe has about the outcomes of measurement and state evolution. Perhaps quantum mechanics is the fundamental theory of the universe, and so the universe is fundamentally probabilistic.</p></li>
+</ol>
+<p>Finally—and related to point 1—distributions also play a role in computationally accommodating epistemic uncertainty in model specification: to the extent <span class="math inline">\(e, m\)</span> are human-made <em>models</em> of the universe relying on a possibly incorrect specification of <span class="math inline">\(\text{Macro}(Z)\)</span> (which can arise from an incorrect specification of <span class="math inline">\(Z\)</span> itself), they can deal with missing pieces of the true <span class="math inline">\(Z\)</span> by increasing their fuzziness<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a>, while still allowing the model to try to learn something sensible from what is still specified.</p>
+<p>Given this ability of distribution-valued <span class="math inline">\(e,m\)</span> to accommodate many different interpretations of uncertainty and error, I will drop the question of whether what we call “<span class="math inline">\(Z\)</span>” in our model is the true state space <span class="math inline">\(Z\)</span>, or just some piece of it <span class="math inline">\(Z^-\)</span>, or <span class="math inline">\(\text{Macro}(Z)\)</span>, or <span class="math inline">\(\text{Macro}(Z^-)\)</span>, or anything else. Since we will be doing machine learning, we take the practical approach: make some choice of <span class="math inline">\(Z\)</span> for our <span class="math inline">\(X\)</span>, give networks the freedom to learn distributions, see how well what they learn fits held-out data, pick a differently-sized <span class="math inline">\(Z\)</span>, and repeat until we’ve found something that “performs well.” We stay agnostic about whether the uncertainty is ontological or epistemic.</p>
+</div>
+</div>
+</div>
+<p>We can realize another thing:</p>
+<p><strong>Thing #4: We can use our measurements to infer plausible states.</strong> At time <span class="math inline">\(t\)</span>, we have a whole history of observations <span class="math inline">\(x_{\leq t}\)</span> that we can try to use to infer the current state <span class="math inline">\(z_t\)</span>:</p>
+<p><span class="math display">\[
+i: \text{Maps}([t], X) \to \text{Dist}(Z).
+\]</span></p>
+<p>Here, <span class="math inline">\([t]=\{1, \dots, t\}\)</span>, and so <span class="math inline">\(\text{Maps}([t],X)=X^t\)</span>. Everything we have discussed fits together in the following two-timestep diagram:</p>
+<div id="fig-slssm" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-slssm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/slssm.png" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-slssm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Measurement (blue), evolution (pink), inference (green). Unlike the source/condition of <span class="math inline">\(e,m\)</span> (highlighted green), the source/condition of <span class="math inline">\(i\)</span> (highlighted purple) is an entire variable-length history.
+</figcaption>
+</figure>
+</div>
+<p>This diagram, like most others we will write, will follow the following conventions:</p>
+<ol type="1">
+<li><p>it is commutative if you ignore the green inference arrows;</p></li>
+<li><p>it is drawn in the physically conceivable idealization where <span class="math inline">\(e, m\)</span> are functions, i.e.&nbsp;Dirac delta-valued distributions. Note on the other hand that inference can never be a function—unless <span class="math inline">\(m\)</span> is injective—because we only ever get a partial view of states through measurement, and thus there is always residual epistemic uncertainty about what the current state actually is. We denote its essential distribution-valued nature by singling it out with a squiggly arrow.</p></li>
+</ol>
+<p><strong>Thing #5: RNNs can compress variable-length history into a space of constant size.</strong> As written, <span class="math inline">\(i\)</span> takes inputs of variable size. While a transformer can implement this directly, an RNN compresses input history into a running memory vector:</p>
+<p><span class="math display">\[
+o_t="RNN(x_{\leq t})" =RNN(x_t, o_{t-1})
+\]</span></p>
+<p>where the second equality shows the actual iterative computation. Calling <span class="math inline">\(o_t\)</span> the <strong>observation history/summary</strong> and calling its home <span class="math inline">\(\mathcal{O}\)</span> lets us write</p>
+<p><span class="math display">\[
+\underbrace{X}_\text{current}\times \underbrace{\mathcal{O}}_\text{past history} \xrightarrow{RNN} \underbrace{\mathcal{O}}_\text{updated history}.
+\]</span></p>
+<p>This allows us to present inference as</p>
+<p><span class="math display">\[
+i: \mathcal{O} \to \text{Dist}(Z).
+\]</span></p>
+<p>Similarly, let us use an RNN to compress <span class="math inline">\(Z\)</span> history into a space we’ll call <span class="math inline">\(\mathcal{S}\)</span>:</p>
+<p><span class="math display">\[
+RNN:Z\times \mathcal{S} \to \mathcal{S}.
+\]</span></p>
+<p>Note the elastic, contextual meanings of <span class="math inline">\(\mathcal{O}\)</span> and <span class="math inline">\(\mathcal{S}\)</span>: they can represent past history, or they can represent updated history. The specific meaning depends on what else is around.</p>
+<p>These produce useful correspondences that give the following implementation-ready revision to the above diagram:</p>
+<div id="fig-slssm-o" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-slssm-o-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/slssm_o.png" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-slssm-o-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Translation using RNNs and their memory spaces <span class="math inline">\(\mathcal{O},\mathcal{S}\)</span>.
+</figcaption>
+</figure>
+</div>
+<p>Conceptually, the two RNNs build translations that allow us to view <span class="math inline">\(e,m,i\)</span> as projections of their lifts <span class="math inline">\(\widetilde{e}, \widetilde{m}, \widetilde{i}\)</span> to <span class="math inline">\(\mathcal{O}\)</span> and <span class="math inline">\(\mathcal{S}\)</span>:</p>
+<div id="fig-tildes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tildes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/tildes.png" class="img-fluid figure-img" style="width:20.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tildes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Through RNNs, <span class="math inline">\(e,m,i\)</span> lift to operations on memory spaces.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="training" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="training"><span class="header-section-number">2</span> Training</h2>
+<p>Inference <span class="math inline">\(i\)</span> allows us to iteratively construct a lift <span class="math inline">\(z_{\leq T}\)</span> of a trajectory of observations <span class="math inline">\(x_{\leq T}\)</span>: observe <span class="math inline">\(x_t\)</span>, use <span class="math inline">\(x_{\leq t}\)</span> to get a lift <span class="math inline">\(\hat{z}_t\)</span>, observe <span class="math inline">\(x_{t+1}\)</span>, use <span class="math inline">\(x_{\leq t+1}\)</span> to get a lift <span class="math inline">\(\hat{z}_{t+1}\)</span>, etc. It inspires us to contemplate the idea of looking for <span class="math inline">\(e,m, i\)</span> by putting them into a parametric family <span class="math inline">\(\{e_\theta, m_\theta, i_\theta\}_{\theta \in \Theta}\)</span>, scoring each triple by how well they reproduce a dataset <span class="math inline">\(D\)</span> of observed trajectories <span class="math inline">\(x_{\leq T}\)</span></p>
+<p><span class="math display">\[
+L(\theta):= \mathbb{E}_{x_{\leq T}\sim D}[\text{loss}(x_{\leq T}, \theta)],
+\]</span></p>
+<p>and finding <span class="math inline">\(\theta_* := \text{argmin}_\theta \,L(\theta)\)</span>.</p>
+<p>The question is: what should we take to be <span class="math inline">\(\text{loss}(x_{\leq T}, \theta)\)</span>? For a start, what properties do we want to be true, and can we phrase them in terms of the smallness or largeness of some quantity?</p>
+<ol type="1">
+<li><p><strong>Inference is a good approximate section of measurement.</strong> The observed <span class="math inline">\(x_t\)</span> is given high mass by measurements of the inference:</p>
+<p><span class="math display">\[
+\mathbb{E}_{z_t|x_{\leq t} \sim i}[m(x_t|z_t)]\quad \text{is big}
+\]</span></p></li>
+<li><p><strong>Prediction is accurate.</strong> The best guess for <span class="math inline">\(x_t\)</span> from knowing <span class="math inline">\(x_{&lt;t}\)</span> should not be far off:</p>
+<p><span class="math display">\[
+\mathbb{E}_{z_{t-1}|x_{&lt;t} \sim i}\bigg[\mathbb{E}_{z_t|z_{t-1} \sim e}[m(x_t|z_t)]\bigg]\quad \text{is big}
+\]</span></p>
+<p>One can turn the same idea into an alternative objective by recasting it as <strong>inference should not represent a big belief update:</strong></p>
+<p><span class="math display">\[
+\mathbb{E}_{z_{t-1}|x_{&lt;t} \sim i}\bigg[D_{KL}(i(-|x_{\leq t})||e(-|z_{t-1}))\bigg]\quad \text{is small}
+\]</span></p>
+<p>Here <span class="math inline">\(e(-|z_{t-1})\)</span>, from an inferred <span class="math inline">\(z_{t-1}\)</span>, represents the <strong>prior belief</strong> about where the next state will be before knowing <span class="math inline">\(x_t\)</span>, while <span class="math inline">\(i(-|x_{\leq t})\)</span> represents the <strong>posterior belief</strong> that has taken <span class="math inline">\(x_t\)</span> into account. The KL divergence is a measure of the size of the update to beliefs about plausible <span class="math inline">\(z_t\)</span> produced by observing <span class="math inline">\(x_t\)</span>.</p></li>
+</ol>
+<div id="fig-loss-diag" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-loss-diag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/loss_diag.png" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-loss-diag-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: Loss terms, as they appear in the two-timestep diagram. The orange and red arrows represent the first two, and the two purple arrows reflect the quantities compared by the KL divergence.
+</figcaption>
+</figure>
+</div>
+<p><a href="#fig-loss-diag" class="quarto-xref">Figure&nbsp;5</a> illustrates the terms on the two-timestep diagram. All of these are reasonable, and are among the first things one might write down as objectives, or parts of an objective. In fact, a combination of a modification of 1 and the second view on 2 ends up being most successful in training a robust <em>inference</em> model—check out the section on <strong>ELBO loss</strong> in the bigger document. There is a more conceptual argument for ELBO from the theory of Bayesian learning and the variational definition of the true posterior.</p>
+<p>With this architecture and training objective, we have built a <strong>stochastic latent state space model (SLSSM)</strong>: the latent (hidden) state space is <span class="math inline">\(Z\)</span>, and the “stochastic” part, as far as I can tell, is mostly to do with <span class="math inline">\(e\)</span> being distribution-valued. But hey—actually, everything is distribution-valued!</p>
+</section>
+<section id="expressivity-latent-history-is-closer-to-the-true-state" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="expressivity-latent-history-is-closer-to-the-true-state"><span class="header-section-number">3</span> Expressivity: latent history is (closer to) the true state</h2>
+<p>So far, <span class="math inline">\(Z\)</span> was the hidden/latent state space where states <span class="math inline">\(z_t\)</span> lived. But at any time <span class="math inline">\(t\)</span> we have access to not just <span class="math inline">\(z_t\)</span>: we also have access to all the lifts <span class="math inline">\(z_{\leq t}\)</span>! Shouldn’t we use this extra information for everything that takes <span class="math inline">\(z_t\)</span> as a condition?</p>
+<p>It depends. SLSSMs are predicated on the hypothesis that <span class="math inline">\(Z\)</span> is the full state space, and if this hypothesis holds, then <span class="math inline">\(z_{&lt;t}\)</span> should have no additional information to offer <span class="math inline">\(z_t\)</span>. But practically, of course it does: the model’s <span class="math inline">\(Z\)</span> is our choice, and it is a guess. We can keep track of all of <span class="math inline">\(z_{\leq t}\)</span> as “the true state” as insurance against choosing too small a <span class="math inline">\(Z\)</span>.</p>
+<p>That is the fundamental idea taking an SLSSM to <strong>SVAE+C</strong> (my initialism): <strong>sequential variational autoencoder with (stochastic) connection</strong><a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a>. Effectively, the new hypothesis pairs with the RNN design choice to state that</p>
+<p><span class="math display">\[
+s_t := RNN(z_t, s_{t-1}) \in \mathcal{S}
+\]</span></p>
+<p>is the true state, and therefore that <span class="math inline">\(\mathcal{S}\)</span> is the true state space; the vectors <span class="math inline">\(z_t\in Z\)</span> get demoted to <strong>latent vectors</strong> in <strong>latent space</strong>. The new diagram is:</p>
+<div id="fig-svae" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-svae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/svae.png" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-svae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6: The SVAE+C correction: all source conditions are now memory spaces.
+</figcaption>
+</figure>
+</div>
+<p>Our price for this greater expressivity is somewhat less interpretability. Now, the burden of statehood is divisible between the latent <span class="math inline">\(z_t\)</span> and the previous latent history <span class="math inline">\(z_{&lt;t}\)</span>. The model can put up with one being uninformative as long as the other is strong; it is up to the researcher to peer into <span class="math inline">\(Z\times \mathcal{S}\)</span> to see which components are learning helpful roles. The same, however, would have been true of <span class="math inline">\(Z\)</span> alone.</p>
+<div id="fig-iterative" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-iterative-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/iterative.png" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-iterative-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7: Apologies for the accidental change in notation. RNNs unify SVAE+C networks <span class="math inline">\(e,m,i\)</span> (pictured as <span class="math inline">\(t,p,q\)</span>) into distribution-valued functions on <span class="math inline">\(\text{current}\times \text{past}\)</span>.
+</figcaption>
+</figure>
+</div>
+<p><strong>Peering into <span class="math inline">\(\mathcal{S}\)</span>.</strong> Here is what this insurance of folding <span class="math inline">\(\mathcal{S}\)</span> into the state space can buy. An SVAE+C with a 1-dimensional <span class="math inline">\(Z\)</span> and <span class="math inline">\(4\)</span>-dimensional memory spaces <span class="math inline">\(\mathcal{O}, \mathcal{S}\)</span> can learn the true circular lifts of purely positional observations of 1-dimensional shifted simple harmonic oscillators</p>
+<p><span class="math display">\[
+x(t) = A\sin (\omega t + \phi) + B.
+\]</span></p>
+<div id="fig-sensor-seq" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sensor-seq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/sensor_seq.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sensor-seq-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;8: Original clean sequence, and the corruption: two point anomalies and a frequency change.
+</figcaption>
+</figure>
+</div>
+<p>The images in <a href="#fig-sensor-latent" class="quarto-xref">Figure&nbsp;9</a> are projections onto the first two principal components of <span class="math inline">\(Z\times \mathcal{O}\)</span>. The learned representation is sufficiently robust to detect some anomalies—e.g.&nbsp;a jump from one circle to another in the event of a sudden change in frequency. Thus, components of <span class="math inline">\(\mathcal{O}\)</span> are retaining true state-level information that is complementary to that in <span class="math inline">\(Z\)</span>.</p>
+<div id="fig-sensor-latent" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sensor-latent-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="svae_fig/sensor_latent.png" class="img-fluid figure-img" style="width:70.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sensor-latent-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;9: PCA on <span class="math inline">\(Z\times \mathcal{S}\)</span> shows that the learned latent representation is sufficiently rich to apparently detect the point anomalies and frequency change.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="summary-and-practical-concerns" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="summary-and-practical-concerns"><span class="header-section-number">4</span> Summary and practical concerns</h2>
+<p>We have built the following networks:</p>
+<table class="caption-top table">
+<caption>Sequential VAE with stochastic connection: Theory {#tab-svae-theory}</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Network</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Measurement</td>
+<td><span class="math inline">\(m(x_t\mid s_t)\)</span></td>
+<td>Generate observations from latent states</td>
+</tr>
+<tr class="even">
+<td>Evolution</td>
+<td><span class="math inline">\(e(z_{t+1}\mid s_t)\)</span></td>
+<td>Model the stochastic physics of state transitions</td>
+</tr>
+<tr class="odd">
+<td>Latent RNN</td>
+<td><span class="math inline">\(s_t = RNN(z_t, s_{t-1})\)</span></td>
+<td>Complete latent vectors to latent states</td>
+</tr>
+<tr class="even">
+<td>Inference</td>
+<td><span class="math inline">\(i(z_t\mid o_t)\)</span></td>
+<td>Justify observed <span class="math inline">\(x_t\)</span> with a latent vector</td>
+</tr>
+<tr class="odd">
+<td>Observation RNN</td>
+<td><span class="math inline">\(o_t = RNN(x_t, o_{t-1})\)</span></td>
+<td>Compress observation history</td>
+</tr>
+</tbody>
+</table>
+<p>Theoretically, I find this to be the simplest and most enlightening picture of the SVAE+C architecture. Practically though, people often “undo the effect of the RNNs” in the conditions, in order to give networks more ready-to-use information from <span class="math inline">\(X,Z\)</span> instead of just <span class="math inline">\(\mathcal{O}, \mathcal{S}\)</span>:</p>
+<ol type="1">
+<li><p><strong>For measurement and evolution:</strong> instead of access to the post-RNN <span class="math inline">\(s_t\)</span>, give them explicit access to the current (inferred) latent <span class="math inline">\(z_t\)</span>, plus past latent history <span class="math inline">\(s_{t-1}\)</span>:</p>
+<p><span class="math display">\[
+m(x_t|z_t, s_{t-1}), \quad e(z_{t+1}|z_t, s_{t-1});
+\]</span></p></li>
+<li><p><strong>For inference:</strong> similarly, give <span class="math inline">\(i\)</span> access to <span class="math inline">\(x_t\)</span> and <span class="math inline">\(o_{t-1}\)</span> instead of <span class="math inline">\(o_t\)</span>. Additionally, give it access to the past inferred <span class="math inline">\(s_{t-1}\)</span>, and perhaps even to <span class="math inline">\(z_{t-1}\)</span> explicitly, as both are readily available.</p>
+<p><span class="math display">\[
+i(z_t|x_t, o_{t-1}, z_{t-1}, s_{t-1})
+\]</span></p></li>
+</ol>
+<p>This biases our networks towards making the most use of the most recent observations and latents.</p>
+
+
+</section>
+
+
+<div id="quarto-appendix" class="default"><section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes"><h2 class="anchored quarto-appendix-heading">Footnotes</h2>
+
+<ol>
+<li id="fn1"><p>If the system were something simple like a point particle and we just measured its position <span class="math inline">\(x_t\)</span>, then we would have enough data to make justifiable predictions <span class="math inline">\(x_{t+1}\)</span>: while <span class="math inline">\(x_t\)</span> alone would not suffice, the history <span class="math inline">\(x_{\leq t}\)</span> would in particular let us approximate the current velocity as <span class="math inline">\(\hat{v}_t :=\frac{x_t - x_{t-1}}{\Delta t}\)</span>, giving an estimate <span class="math inline">\(\hat{x}_{t+1} := x_t + \Delta t \cdot \hat{v}_t\)</span>. If we knew the force <span class="math inline">\(F\)</span>, we could get an even more accurate answer by adjusting for the change in <span class="math inline">\(v_t\)</span>, etc.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>An external omniscient observer might describe the model as thinking: “I’m not given access to velocity as a piece of the model state space, so to compensate I will build extra ‘fuzz’ around positions that is of size close to typical velocity magnitudes.”<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>The “connection” part is our dynamic, conditional distribution <span class="math inline">\(e:Z\to \text{Dist}(Z)\)</span>, which typical SVAEs lack; their <span class="math inline">\(e\)</span> is simply a static prior <span class="math inline">\(p\in \text{Dist}(Z)\)</span>.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+</ol>
+</section></div></main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/dannychupin\.github\.io");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
+<p>© 2026 Danny Chupin</p>
+</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

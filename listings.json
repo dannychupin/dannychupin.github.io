@@ -1,0 +1,12 @@
+[
+  {
+    "listing": "/blog.html",
+    "items": [
+      "/posts/investor_redesign/index.html",
+      "/posts/amortize/index.html",
+      "/posts/invariants/index.html",
+      "/posts/sft_rl/index.html",
+      "/posts/svae/index.html"
+    ]
+  }
+]
