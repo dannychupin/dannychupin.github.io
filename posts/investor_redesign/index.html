@@ -8,7 +8,7 @@
 
 <meta name="dcterms.date" content="2026-12-23">
 
-<title>Rethinking the RL investor: state spaces and direct optimization – Hello it’s me</title>
+<title>Rethinking the RL investor: state spaces and direct optimization – Hello it’s me!</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -109,7 +109,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../../index.html">
-    <span class="navbar-title">Hello it’s me</span>
+    <span class="navbar-title">Hello it’s me!</span>
     </a>
   </div>
             <div id="quarto-search" class="" title="Search"></div>
@@ -356,15 +356,15 @@ a_t = \mu_\theta(s_t) + \sqrt{\Sigma_\theta(s_t)}\epsilon, \quad \epsilon\sim N(
 <p><span class="math display">\[
 s_t = F(s_{t-1}, \epsilon_t, \theta).
 \]</span></p>
-<p>Since this is iterative in the state, <span class="math inline">\(s_t\)</span> is really just a function of <span class="math inline">\(s_0\)</span>, which is itself drawn from some initial distribution <span class="math inline">\(\rho_\theta(s_0)\)</span>—whose randomness we again just absorb into <span class="math inline">\(\epsilon_0\)</span>—giving a final form</p>
+<p>Since this is iterative in the state, <span class="math inline">\(s_t\)</span> is really just a function of <span class="math inline">\(s_0\)</span>, which is itself drawn from some initial distribution <span class="math inline">\(\rho_\theta(s_0)\)</span>—whose randomness we again just absorb into an <span class="math inline">\(\epsilon_0\)</span>—giving a final form</p>
 <p><span class="math display">\[
-\boxed{s_t = F(\epsilon_t, \theta)}.
+\boxed{s_t = F(\epsilon_{\leq t}, \theta)}.
 \]</span></p>
 <p>This says that there is a purely stochastic sequence <span class="math inline">\(\epsilon_t|\epsilon_{t-1}\sim P_0\)</span> that unrolls on its own, and functionally determines the actual states with the help of the parameter <span class="math inline">\(\theta\)</span>. We may therefore replace</p>
 <p><span class="math display">\[
 \tau \sim P_\theta \quad \Leftrightarrow \quad \epsilon \sim P_0, \, \tau=F(\epsilon,\theta)
 \]</span></p>
-<p>and write the objective as</p>
+<p>and put <span class="math inline">\(\epsilon:=\epsilon_{\leq |\tau|}\)</span> to write the objective as</p>
 <p><span class="math display">\[
 J(\theta) = \mathbb{E}_{\epsilon\sim P_0,\, \tau=F(\epsilon,\theta)}[U(\tau)].
 \]</span></p>
@@ -442,7 +442,7 @@ Table&nbsp;1: Compare methods
 </figure>
 </div>
 <p>Policy gradient methods are remarkably general: the agent just needs to receive rewards and experience transitions, but needs no functional knowledge of how either is calculated. These quantities can be unknown, discountinuous, rely on complicated logic, etc; all optimization does in this case is differentiate the agent’s log probabilities, and groove chains of decisions based on their global realized reward. It is how an agent can learn simply from experiencing an environment—real or simulated.</p>
-<p>Direct optimization, on the other hand, requires extensive, functional knowledge of the environment. It is the kind of knowledge necessary to simulate the environment—thus, if you have a simulation, you can consider direct optimization. That was the situation for my investing agent.</p>
+<p>Direct optimization, on the other hand, requires extensive, functional knowledge of the environment. It is the kind of knowledge necessary to simulate the environment—thus, if you have a simulation, you can consider direct optimization. That was the situation for my investing agent. However, implementing this (which I have not done) will require some adjustments: in particular, differentiable proxies for <span class="math inline">\(R\)</span> and <span class="math inline">\(F\)</span>.</p>
 </section>
 <section id="lessons" class="level2" data-number="4">
 <h2 data-number="4" class="anchored" data-anchor-id="lessons"><span class="header-section-number">4</span> Lessons</h2>
@@ -477,7 +477,7 @@ b = F(a,\{d_i\}).
 <div id="quarto-appendix" class="default"><section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes"><h2 class="anchored quarto-appendix-heading">Footnotes</h2>
 
 <ol>
-<li id="fn1"><p>The main implementation issue is how to deal with the variable-length piece <span class="math inline">\(x_{\leq t}\)</span>. One option is to use a transformer. Another option, which I actually chose, is to use of a recurrent neural network with persistent memory space <span class="math inline">\(M_X\)</span></p>
+<li id="fn1"><p>The main implementation issue is how to deal with the variable-length piece <span class="math inline">\(x_{\leq t}\)</span>. One option is to use a transformer. Another option, which is what I chose, is to use of a recurrent neural network with persistent memory space <span class="math inline">\(M_X\)</span></p>
 <p><span class="math display">\[
 \begin{aligned}
 GRU: X\times M_X &amp;\to M_X\\
@@ -490,7 +490,7 @@ c_t:=(i_t, e_t),
 \]</span></p>
 <p>or even <span class="math inline">\(c_t:=(i_t, x_t, e_{t-1})\)</span> to make the most recent observation directly available.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 <li id="fn2"><p>This includes “terminal-only” utilities where reward is nonzero only at the very end.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
-<li id="fn3"><p>They do, however, assume that you have access to the full states—which, as in the example above, is not always true, and so one must rework the architecture and theory for partially-observed environments.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>They do, however, assume that you have access to the full states. As illustrated in the example above, this is not always true. So one must rework the architecture and theory for partially-observed environments (the result is something people call a POMDP).<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 </ol>
 </section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

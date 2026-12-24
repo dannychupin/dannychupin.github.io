@@ -8,7 +8,7 @@
 
 <meta name="dcterms.date" content="2026-12-20">
 
-<title>Approximate Amortized Inference – Hello it’s me</title>
+<title>Approximate Amortized Inference – Hello it’s me!</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -109,7 +109,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../../index.html">
-    <span class="navbar-title">Hello it’s me</span>
+    <span class="navbar-title">Hello it’s me!</span>
     </a>
   </div>
             <div id="quarto-search" class="" title="Search"></div>
@@ -200,7 +200,7 @@ window.Quarto = {
 </header>
 
 
-<p>I’ve been thinking about Bengio et al’s “Scientist AI” alternative to the dominant next-token + RL paradigm of LLM training (I’d like to try mathematizing it soon to see if I understand). It presents an ambitious Bayesian framework heavily based on the tool of approximate amortized inference, which it uses for both causal world-model generation from data, and for causal inference across such models. It led me to realize that I actually don’t know what approximate amortized computation is. Having thought about it, now I will try explaining it!</p>
+<p>I’ve been thinking about <a href="https://arxiv.org/abs/2502.15657">Bengio et al</a>’s “Scientist AI” alternative to the dominant next-token + RL paradigm of LLM training (I’d like to try mathematizing it soon to see if I understand). It presents an ambitious Bayesian framework heavily based on the tool of approximate amortized inference, which it uses for both causal world-model generation from data, and for causal inference across such models. It led me to realize that I actually don’t know what approximate amortized computation is. Having thought about it, now I will try explaining it!</p>
 <section id="intuitive-idea" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="intuitive-idea"><span class="header-section-number">1</span> Intuitive idea</h2>
 <p>The name suggests the core idea: if you can identify a difficult computation that you expect to be doing many times on many inputs, you can try isolating a recurring modular part of it that you can just pre-compute once and re-use for all future inputs. If the computations can proceed exactly, congratulations: you have amortized some part of all future computations. If you can only do this approximately, you have approximately amortized it. The trouble is worth it if</p>
