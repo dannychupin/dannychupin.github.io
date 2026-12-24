@@ -1,0 +1,237 @@
+---
+title: "Approximate Amortized Inference"
+date: "2026-12-20"
+categories: [Machine Learning, Mathematics]
+toc: true
+number-sections: true
+---
+
+I've been thinking about Bengio et al's "Scientist AI" alternative to the dominant next-token + RL paradigm of LLM training (I'd like to try mathematizing it soon to see if I understand). It presents an ambitious Bayesian framework heavily based on the tool of approximate amortized inference, which it uses for both causal world-model generation from data, and for causal inference across such models.  It led me to realize that I actually don't know what approximate amortized computation is. Having thought about it, now I will try explaining it!
+
+## Intuitive idea
+
+The name suggests the core idea: if you can identify a difficult computation that you expect to be doing many times on many inputs, you can try isolating a recurring modular part of it that you can just pre-compute once and re-use for all future inputs. If the computations can proceed exactly, congratulations: you have amortized some part of all future computations. If you can only do this approximately, you have approximately amortized it. The trouble is worth it if
+
+$$
+C_\text{pre-computation} + C_\text{per-input, amortized}\mathbb{E}[N] \leq C_\text{per-input}\mathbb{E}[N]
+$$
+
+where $C$ is cost and $\mathbb{E}[N]$ is the number of future inputs you expect to process.
+
+As a very simple example, suppose there is a fixed $n\times n$ matrix $A$, and you wish to solve $Ay=x$ for many inputs $x$. Your options fall in a $2\times 2$ square, where approximation and amortization are two separate axes:
+
+|  | **Direct** | **Amortized** |
+|---|---|---|
+| Exact | solve $Ay=x$ repeatedly | find $A^{-1}$ once, calculate $A^{-1}x$ repeatedly |
+| Approximate | approx solve $Ay=x$ repeatedly | find $B\approx A^{-1}$, calculate $Bx$ repeatedly |
+
+: Some computation options {#tbl-some-computation-options}
+
+Setting aside the actually bad idea of looking for an inverse (you'd really look for an LU factorizations instead), amortization can absolutely be worth it: solving a linear system $Ay=x$ is $O(n^3)$, calculating an inverse is also $O(n^3)$, but evaluating a matrix-vector product $Bx$ is $O(n^2)$. So if there are $N$ future inputs, the decision rests on when
+
+$$
+O(n^3) + O(n^2)N \overset{?}{\leq} O(n^3)N.
+$$
+
+Depending on the actual leading order constants, you can imagine amortization being worth it in this case for even pretty small $N$.
+
+## General set-up: approximation
+
+Unfortunately, the intuitive idea masks its generality. I want to start again, more abstractly.
+
+Suppose you are *considering* doing **family of difficult computations** $F:X\to Y$:
+
+1. a priori possible inputs $x$ form a space $X$;
+2. possible outputs $y$ form $Y$;
+3. $F(x):=A(x)[x]$ is the output of a costly algorithm $A(x)$ performed on $x$. Note that different algorithms may be chosen for different inputs---i.e. $F$ itself is not an algorithm, but an $X$-parametrized family of algorithms.
+
+::: {.callout-note}
+## Example
+
+Consider a more general version of the earlier example: $X$ is the set of pairs $(x,A)$ of $x\in \mathbb{R}^n$ and $A\in \text{Mat}(n\times n)$, and $F(x,A):=\{y\mid Ay=x\}$. Solving each by Gaussian elimination costs $O(n^3)$.
+
+:::
+
+Framing the problem as being in the "consideration" stage was helpful to me: the computations have not yet been made---the output $F(x)$ is not known unless you turn the crank---but you are entertaining the idea of running these costly algorithms on these potential future inputs, and are considering your options.
+
+Now suppose you also have some **approximation scheme** $(G, J)$ for circumventing $F$:
+
+1. $G:X\times \Lambda \to Y$ is a **computable** parametric family;
+2. $J: X\times \Lambda \to \mathbb{R}$ is a **computable** "loss" function that is able to capture some partial notion of "distance" between $G(x,\lambda)$ and the true $F(x)$, without needing to calculate $F(x)$.
+
+Then for each $x\in X$, you can first calculate the best parameter as measured by "$J$-distance from the truth"
+
+$$
+\boxed{\lambda^*(x) := \arg\min_{\lambda} J(x,\lambda)}
+$$
+
+---or typically approximate it, e.g. by optimizing over a grid, an MC search, or taking finitely many gradient steps---and then calculate the resulting approximate solution
+
+$$
+\boxed{G(x,\lambda^*(x)) \overset{J}{\approx} F(x).}
+$$
+
+::: {.callout-note}
+## Example
+
+In the above example, consider $\Lambda=\text{Mat}(n\times n)$, with
+
+$$
+G((x,A),B) := Bx,
+$$
+
+which costs $O(n^2)$ operations. The hope is to force a choice of $B$ so that $A^{-1}x\approx Bx$. Naively we might pick
+
+$$
+\tilde{J}((x,A),B):=\|A^{-1}x-Bx\|^2,
+$$
+
+but that would require either computing $A^{-1}$ or solving $Ay=x$, which would defeat the whole point of having an approximation scheme. So we pick the next best surrogate:
+
+$$
+J((x,A),B) := \|ABx-x\|^2.
+$$
+
+This is computable in $O(n^2)$ time.
+
+Once we decide how to approximate $B^*(x,A):\arg\min_{B} J((x,A),B)$---to make the scheme worth it, we should definitely choose something that takes $O(n^2)$---we will have replaced the $O(n^3)$ cost of calculating $F(x,A)$ with the $O(n^2)$ cost of first approximating $B^*(x,A)$ and then calculating the matrix product $B^*(x,A)x$.
+
+Note that while evaluating $J$ may be easy, optimizing it can be much harder.
+
+Finally, a warning in this particular example: the extent to which $J$ serves as a good notion of distance depends on the conditioning of $A$: putting $y^*=A^{-1}x$ the true solution, $y=Bx$ the approximation, $\epsilon:=y^*-y$ the error, and $r:=Ay-x$ the residual, the relative error is in general sandwiched between scalings of the relative residual:
+
+$$
+\frac{1}{\kappa(A)} \frac{\|r\|}{\|y^*\|} \leq \frac{\|\epsilon\|}{\|x\|} \leq \kappa(A) \frac{\|r\|}{\|y^*\|}.
+$$
+
+So if $\kappa(A)>>1$, the relative error gets no meaningful bound from the singular spectrum of A; in this case, $J$ may not be an adequate measure of distance from the truth, just a partial one.
+
+
+:::
+
+The key to any reasonable approximation scheme is: **while evaluating $F$ is costly, evaluating $G, J$ must be cheap**. But there still is a costly procedure that lurks behind the approximation scheme: the per-instance optimization that calculates $\lambda^*(x)$. So we have replaced the per-instance cost of computing $F(x)$ with the per-instance cost of optimizing $J(x,\lambda)$ over $\lambda$.
+
+::: {.callout-note}
+## Remark
+
+One source of $J$'s are equations that are known to be satisfied by $F(x)$: each can be turned into a squared error loss, and they can be summed up to produce a usable $J$. In the matrix example above, that's the defining equation $Ay=x$. Alternatively, sometimes $F(x)$ is abstractly known---perhaps by the very problem statement---be the solution to an optimization problem. In this case, we can simply take $J$ to be the objective.
+
+The key thing to remember for both cases: this $J$ must be cheap to evaluate!
+
+:::
+
+## Amortization
+
+The downside of an approximation scheme is that each new input $x$ will require its own search for an optimal parameter. This is where amortization enters: it tries to approximate the optimal parameter mapping $\lambda^*:X\to \Lambda$ itself by a more computable function.
+
+To do this, just take some computable parametric family $\lambda:\Phi \to \text{Maps}(X, \Lambda)$, and some expected distribution $x\sim \mu$ of future queries, and look for
+
+$$
+\boxed{\phi^* := \arg \min_{\phi} \mathbb{E}_{x\sim \mu} [J(x,\lambda_\phi(x))].}
+$$
+
+Then, our approximate, amortized solution to $F(x)$ is
+
+$$
+\boxed{G(x, \lambda_{\phi^*}(x)) \overset{J, \mu}{\approx} F(x).}
+$$
+
+In other words: we perform an expensive optimization up-front to find $\phi^*$, and then re-use it for each new $x$ by simply evaluating the cheap function $\lambda_{\phi^*}$ to obtain an approximation $\lambda_{\phi^*}(x)$ to the optimal parameter $\lambda^*(x)$.
+
+Amortization amortizes a particular computation. To summarize, we ask: what is the computation that approximate amortization amortizes? The answer is: **it amortizes the per-instance search for the optimal approximating parameter $\lambda^*$**.
+
+| **Method** | **What is cheap** | **What remains hard** |
+|---|---|---|
+| Original problem | potentially nothing | evaluating $F(x)$ for each $x$ |
+| Approximation $(G,J)$ | evaluating $G, J$ on any $(x,\lambda)$ | evaluating $\lambda^*(x)$ for each $x$ |
+| + Amortization | evaluating $\lambda_{\phi^*}(x)$ for each $x$ | finding $\phi^*$ (once!) |
+
+: Summary {#tbl-summary}
+
+To evaluate $\lambda^*(x)$, we must optimize over $\Lambda$. To evaluate $\lambda_{\phi}(x)$, we simply feed $x$ forward through a neural network.
+
+::: {.callout-note}
+## Remark
+
+Compare two objectives:
+
+$$
+\begin{aligned}
+\mathbb{E}_{x\sim \mu}[J(x,\lambda^*(x))]
+&= \mathbb{E}_{x\sim \mu}[\min_{\lambda\in \Lambda} J(x,\lambda)] \\
+&\leq \min_{\phi \in \Phi}\mathbb{E}_{x\sim \mu}[J(x,\lambda_\phi(x))] \\
+&= \mathbb{E}_{x\sim \mu}[J(x,\lambda_{\phi^*}(x))].
+\end{aligned}
+$$
+
+The first is the expected loss from making the best per-input choices of parameter each time. The second is the best expected loss from making sub-optimal but cheap parameter choices based on pre-computed functional approximations to the true parameter mapping $\lambda^*$.
+
+:::
+
+## Final thoughts
+
+Given an approximation scheme $G:X\times \Lambda \to Y$ to a difficult family of computations $F:X\to Y$, the basic approach of parametric approximation computes a function $\lambda^*:X\to \Lambda$ by solving an optimization problem for every new input $x$. We can additionally approximately amortize the computation of $\lambda^*$ itself by optimizing *once* to fully pin down a $\lambda_{\phi^*}:X\to \Lambda$ that has a simple feed-forward evaluation structure for each new $x$.
+
+Unfortunately, the lower cost of $\lambda_{\phi^*}$ still comes at a price:
+
+1. **Amortization error**: $\lambda_{\phi^*} \neq \lambda^*$. This is already on top of the approximation error incurred by $\lambda^*$ compared to $F$.
+2. **Distribution dependence**: unlike $\lambda^*$, $\lambda_{\phi^*}$ crucially depends on the distribution $\mu$ of expected future inputs---we should really write $\phi^*_\mu$ instead of $\phi^*$. But our bargain for cheap parameter determination is that we must compute $\phi^*$ before we see the future inputs: we decide which $\mu$ to use and live with the consequences. If we use one $\mu$---natural choices are: the training distribution, or maybe a uniform distribution if $X$ is finite---but a different $\mu'$ actually transpires, the accuracy of our amortized approximation scheme will suffer from the distribution shift. Thus, how reusable $\phi^*$ is across a batch of new inputs is related to how surprising this new batch would be to $\mu$. In particular, $\phi^*$ can be especially maladapted to inputs $x$ to which $\mu$ assigns zero probability.
+
+::: {.callout-note}
+## Example
+
+I close with the example from VAEs: given an observation space $X$ and a latent space $Z$, we wish to find the posterior $F(x):=p(z|x) \in \text{Dist}(Z)$ given access only to the likelihood $p(x|z)$ and the prior $p(z)$---in applications, neither is actually exact: both are estimated by parametric families $p_\theta(x|z)$ and $p_\theta(z)$. This is hard: by Bayes' theorem,
+
+$$
+p(z|x) = \frac{p(x|z)p(z)}{p(x)} = \frac{p(x|z)p(z)}{\int p(x|z)p(z)dz},
+$$
+
+where we must marginalize over $Z$ to calculate $p(x)$ because it is not given. This marginalization is typically intractable.
+
+We can introduce an approximating family
+
+$$
+G:X\times \Lambda \to \text{Dist}(Z)
+$$
+
+of some simple form like parametric Gaussians
+
+$$
+G(x,\lambda) = N(\mu_\lambda(x), \Sigma_\lambda(x))
+$$
+
+for some differentiable family of maps $\mu, \Sigma$ out of $X\times \Lambda$. To complete it to an approximation scheme $(G,J)$, we use the fact that the true posterior $p(-|x)$ at a given $x$ is a the solution to a variational problem
+
+$$
+p(-|x)\overset{!}{=} \arg\min_{q} \mathcal{F}(q|x)
+$$
+
+where
+
+$$
+\mathcal{F}(q|x):= D_{KL}(q(-|x)||p(-)) + \mathbb{E}_{z|x\sim q}[-\log p(x|z)]
+$$
+
+is the **variational free energy**---the negative of the **evidentiary lower bound** (ELBO). Naturally, we take
+
+$$
+J(x,\lambda):=\mathcal{F}(G(x,\lambda)|x)
+$$
+
+as our loss. Optimizing this for each new $x$ gives the best available approximation $q^*(-|x)$ to $p(-|x)$.
+
+But optimizing for each new $x$ is still hard! Maybe not as hard as calculating the marginalization, but it's pretty bad. So people have decided that it's a good idea to amortize the calculation of optimal parameters: introduce another parameter $\phi \in \Phi$ (we will overload notation and write it in place of $\lambda$) and use some available data $D\in X^N$ to calculate once and for all a generally-suitable-across-$D$ approximate minimizer
+
+$$
+\phi^*:=\arg\min_{\phi\in \Phi} \mathbb{E}_{x\sim D}[\mathcal{F}(q_\phi|x)].
+$$
+
+Then, the **approximate amortized posterior**---for any $x$ that comes, preferably from a distribution similar to $D$---is
+
+$$
+q_{\phi^*}(-|x) := N(\mu_{\phi^*}(x), \Sigma_{\phi^*}(x)).
+$$
+
+This is the inference engine that VAEs train.
+
+:::

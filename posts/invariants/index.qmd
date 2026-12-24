@@ -1,0 +1,217 @@
+---
+title: "Anomaly detection #2: using invariants"
+date: "2026-12-15"
+categories: [Machine Learning, Time Series, Physics]
+toc: true
+number-sections: true
+---
+
+Training a sequential VAE with stochastic connection according to ELBO loss gives ready-made anomaly scores in the form of components of ELBO---namely, reconstruction NLL and KL regularization:
+
+$$
+\begin{gathered}
+\mathbb{E}_{z_t\mid x_{\leq t},\,z_{<t}\sim\text{posterior}}
+\left[-\log\text{generate}(x_t\mid z_{\leq t})\right], \\[6pt]
+D_{KL}\left(\text{posterior}(-\mid x_t)\,\|\,\text{prior}\right).
+\end{gathered}
+$$
+
+In this post, I explore a more general source of possible anomaly metrics for state space models: invariants of dynamics.
+
+## Main idea
+
+Let $S$ be a state space with discrete evolution $e:S\to S$; assume $e$ is deterministic just to make things simpler. There are two orthogonal ways to try to flag a sequence $(s_0,s_1,\dots,s_T)$ as a deviation from a true trajectory $(s_0,es_0,\dots,e^Ts_0)$:
+
+1. Look within the sequence to spot unphysical transitions $s_{t+1}\neq e(s_t)$;
+2. Look globally at the subset $\{s_0,es_0,\dots,e^Ts_0\}\subset S$ and see if it is congruous with the "shape and extent" of known true trajectories.
+
+The first part is roughly in the purview of the components of ELBO. The second part is in the purview of **invariants** of $(S,e)$: maps $I:S\to\mathbb{R}^k$ such that $I(es)=I(s)$ for all $s\in S$.
+
+<!-- INSERT IMAGE
+![An invariant $I:S\to\mathbb{R}^k$ foliates $S$ by level sets $S_v:=I^{-1}(v)$ that true trajectories must be restricted to: if a true trajectory begins in $S_v$ for some $v$, it must stay in $S_v$. If a sequence $s_{\leq T}$ starts in $s_{\leq t}\subset S_v$ but then jumps into $s_{t+1}\in S_w$ for some $w\neq v$, then $s_{t+1}$ is an anomalous event.](invariant-foliation.png){#fig-invariant-foliation width="70%"}
+-->
+
+In short: invariants coarse-grain $S$ into submanifolds to which true dynamics restricts, collapsing true trajectories to points.
+
+It would be great to build some invariants $I$. Unfortunately, many stupid invariants abound: every constant function is an invariant. So we are really looking for $I$ with two properties:
+
+1. **Invariance:** $I(\tau)=\text{point}$ for all true trajectories $\tau$. This is the key property for anomaly detection.
+2. **Separation:** $I(\tau_i)\neq I(\tau_j)$ for "enough" distinct pairs $i\neq j$. This is the basic liveness/nontriviality condition.
+
+To find such $I$, we will parametrize $I=I_\theta$ by a network and find an objective that enforces the two conditions above. I describe two methods in the context of a latent state space model (SSM) like a sequential VAE with stochastic connection.
+
+## Method #1: Freeze the SSM and train $I_\theta$
+
+This method uses the highly structured state space representation learned by the SSM. Let $s_{\leq T}^i$ be a collection of trajectories, and put
+
+$$
+u^i_t(\theta):=I_\theta(s^i_t),
+\qquad
+\overline{u}^i(\theta):=\mathbb{E}_t[u^i_t(\theta)].
+$$
+
+*If* $I_\theta$ is an invariant, then it equals the constant $\overline{u}^i(\theta)$ for the $i$th trajectory; we capture the within-trajectory deviation from a constant invariant value by the variance
+
+$$
+\text{Var}_t[u^i_t(\theta)]
+=
+\mathbb{E}_t
+\left[
+\|u^i_t(\theta)-\overline{u}^i(\theta)\|^2
+\right],
+$$
+
+and aggregate over the trajectories in the **within-trajectory loss**
+
+$$
+\boxed{
+L_{\text{within}}(\theta)
+:=
+\mathbb{E}_i\text{Var}_t[u^i_t(\theta)]
+}
+$$
+
+Minimizing $L_{\text{within}}$ will enforce condition (1).
+
+To enforce condition (2), we must incentivize the purported trajectory-wide invariant values $\overline{u}^i(\theta)$ to broaden a decent amount. One way is to ask for the across-trajectory covariance matrix to be approximately the identity:
+
+$$
+\text{Cov}_i\mathbb{E}_t[u^i_t(\theta)]
+\overset{?}{\sim}\mathbb{1}.
+$$
+
+This would force $I_\theta$ to look for maximally uncorrelated scalar quantities that capture the differences across trajectories. Defining the **across-trajectory loss** to be
+
+$$
+\boxed{
+L_{\text{across}}(\theta)
+:=
+\left\|
+\text{Cov}_i\mathbb{E}_t[u^i_t(\theta)]
+-\mathbb{1}
+\right\|^2
+}
+$$
+
+we thus look for the constrained optimizer
+
+$$
+\theta_*
+:=
+\underset{\{\theta:L_{\text{across}}(\theta)=0\}}
+{\operatorname{argmin}}
+\ L_{\text{within}}(\theta),
+$$
+
+which we approximate by looking for an unrestricted minimum
+
+$$
+\hat{\theta}_*
+:=
+\underset{\theta}{\operatorname{argmin}}
+\left\{
+L_{\text{within}}(\theta)
++
+\lambda_{\text{across}}L_{\text{across}}(\theta)
+\right\}
+$$
+
+for some pre-set hyperweight $\lambda_{\text{across}}$.
+
+::: {.callout-note}
+## Example: Shifted simple harmonic oscillators
+
+Take again the example of an SVAE+C trained on clean sequences of shifted sinusoids of the form
+
+$$
+x(t)=A\sin(\omega t+\phi)+B,
+$$
+
+with a number of localized corruptions introduced during testing---spikes, frequency shifts, baseline shifts, flatlining, and white noise. The true state space of these shifted simple harmonic oscillators is 3-dimensional. The first two principal components for a 1-dimensional latent and 4-dimensional latent memory already recover enough of the latent space to see the circular trajectories and the anomalies:
+
+<!-- INSERT IMAGE
+![Circular trajectories and anomalies in the learned state space.](latent-trajectories.png){#fig-latent-trajectories width="80%"}
+-->
+
+A trained invariant shows qualitative signs of learning a conservation law.
+
+<!-- ADD RESULTS -->
+
+:::
+
+## Method #2: Introduce a posterior for the invariant, and train alongside SSM
+
+Locally, an invariant $I$ decomposes the state space $S$ into a product
+
+$$
+\begin{aligned}
+S &\xrightarrow{\approx} C\times D, \\
+s &\mapsto (c,y),
+\end{aligned}
+$$
+
+where the data constituting each state splits into a trajectory-wide conserved quantity and a dynamic component representing the truly mobile degrees of freedom in $S$. In these coordinates, $I(c,y)=c$ is the projection.
+
+We can turn this local decomposition by any invariant $I$ into an inductive bias by declaring
+
+$$
+\begin{aligned}
+S &:= \mathbb{R}^k\times\mathbb{R}^{\dim S-k}, \\
+s_t &= (c,z_{\leq t});
+\end{aligned}
+$$
+
+we then build an initial parametric distribution $c\sim\rho_\theta(-\mid z_0)$, and modify the original three SVAE+C networks as needed with the new form of $s_t$.
+
+Given how we have specified things, notice that each trajectory---regardless of whether it is a clean training trajectory or an anomalous test trajectory---gets a global $c$ from the start. Since it is constant for the whole trajectory, it will not change based on transitions between physical and anomalous regimes within a trajectory.
+
+But what *can* change is our continuously-revised inference $\hat{c}_t$ of the true $c$, and it is **changes to this inference that we can treat as indications of anomalous transitions**.
+
+So introduce a second inference network[^1]
+
+$$
+q_\phi(c\mid x_{\leq t}),
+$$
+
+which works alongside the latent inference network $q_\phi(z_t\mid x_{\leq t})$---and add the term
+
+$$
+\boxed{
+D_{KL}\left(
+q_\phi(-\mid x_{\leq t})
+\,\|\,
+q_\phi(-\mid x_{<t})
+\right)
+}
+$$
+
+to the ELBO loss to put downward pressure on the size of belief updates. After training, we can use a number of quantities as anomaly scores, such as:
+
+1. **(Global context)** Some measure of extremeness of $\hat{c}_t$ relative to the distribution of past inferences $\{\hat{c}_{<t}\}$---most obviously, the number of standard deviations away from the mean.
+
+2. **(Local context)** The size $D_{KL}$ of the belief update itself.[^2]
+
+## Reflection
+
+I found it helpful to think about anomaly detection along two axes---temporally and spatially---which roughly corresponds to looking within a trajectory and looking at the time-unordered point cluster traced through by the trajectory. The second ended up being a good clue to look at invariants!
+
+Taking a state-space perspective helped suggest that idea too---though of course a state space isn't technically necessary: you can try to implement the same idea even on observation space. But I imagine that a highly structured state space representation can make it easier for the search for invariants to lift off the ground.
+
+Lastly, depending on whether the trajectory is a sequence of observations of a physical system or a string of text from an author, here is an analogy between the different components of a recurrent VAE:
+
+| Design feature | Physics | Language |
+|---|---|---|
+| $x_{\leq t}$ | sequence of observations | text |
+| $x_t$ | observation | word |
+| $s_t=(c, z_{\leq t})$ | state | concept |
+| $d_t := RNN(z_{\leq t})$ | state history | conceptual summary |
+| transition network | state evolution | thinking/reasoning |
+| observation network | measurement | speaking/writing |
+| inference network | plausible state | intended meaning |
+| invariant $c$ | conserved quantity | subject of text |
+
+The last one felt most tantalizing to include: if the global subject of a text abruptly changes, maybe that's evidence that another author intervened!
+
+[^1]: Can consider conditioning on more things: e.g. keep track of past inferences $c_{<t}$ and look at $q_\phi(c_t\mid x_{\leq t},s_{<t})=q_\phi(c_t\mid x_{\leq t},c_{<t},z_{<t})$.
+
+[^2]: We could consider other things: e.g. the absolute size of the innovation $\|\hat{c}_t-\hat{c}_{t-1}\|$, or, contextualized by its predecessors in the spirit of 1, some measure of extremeness of this innovation relative to the distribution of past innovations.

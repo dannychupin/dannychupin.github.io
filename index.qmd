@@ -1,0 +1,31 @@
+---
+title: "Danny Chupin"
+image: images/profile.jpeg
+about:
+  template: trestles
+  links:
+    - icon: github
+      text: GitHub
+      href: https://github.com/dannychupin
+toc: false
+---
+
+I am a mathematician interested in machine learning
+and its applications to science and engineering.
+
+## Research interests
+
+- Math and machine learning
+- Time-series modeling and anomaly detection
+- Reinforcement learning
+- Scientific and industrial applications of AI
+
+## Recent projects
+
+- Anomaly detection (sequential VAEs)
+- Improving LLM math exposition (transformers, GRPO, DPO)
+- Optimal investing during retirement (PPO, planning)
+
+You can read my reflections on these projects,
+as well as other writings on math, machine learning,
+and third thing on my [blog](blog.qmd)!

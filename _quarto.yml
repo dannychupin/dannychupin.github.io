@@ -1,0 +1,32 @@
+project:
+  type: website
+
+website:
+  title: "Hello it's me"
+  site-url: https://dannychupin.github.io
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: about.qmd
+        text: About
+      - href: education.qmd
+        text: Education
+      - href: teaching.qmd
+        text: Teaching
+      - href: blog.qmd
+        text: Blog
+
+    right:
+      - icon: github
+        href: https://github.com/dannychupin
+
+  page-footer:
+    center: "© 2026 Danny Chupin"
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    html-math-method: mathjax

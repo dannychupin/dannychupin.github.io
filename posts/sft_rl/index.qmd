@@ -1,0 +1,111 @@
+---
+title: "SFT is RL without intermediate tokens"
+date: "2026-12-10"
+categories: [Machine Learning, Reinforcement Learning]
+toc: true
+number-sections: true
+---
+
+I want to explain the relationship between supervised fine-tuning (SFT) and reinforcement learning (RL) through a cartoon.
+
+## RL lets you generate process tokens
+
+![Next-token vs. process rewards.](sft_rl.png){#fig-my-plot width="70%"}
+
+The takeaway is: **both train a model $p_\theta$ to arrive at "the next token," but RL lets the model *generate* additional intermediate tokens before getting there**. Both train a loss of the form
+
+$$
+\mathbb{E}_{\tau \sim \text{something}}[S_\theta(\tau)],
+$$
+
+where the main[^1] difference is that for SFT $\tau$ comes fully from data $D$, while for RL $\tau$ is a pastiche of a data-derived initial "prompt" or "query" $q\sim D$ and a model-generated completion $o\mid q\sim p_\theta$:
+
+$$
+\tau = q \cup o.
+$$
+
+So SFT directly trains corpus emulation through next-token prediction, while RL trains production of successful intermediate tokens for final-token arrival. RL is strictly more general; if it is limited to produce only one intermediate token, it becomes a kind of SFT.
+
+| Design question | SFT | RL |
+|:----------------|:----|:---|
+| Data $D$ | Prefix and next token | Prompt and next/"final" token |
+| Sampling distribution | $D$ | $D$ and $p_\theta$ |
+| Sample trajectory | $\tau$ where $\tau\sim D$ | $q\cup o$ where $q\sim D,\; o\mid q\sim p_\theta$ |
+| Rate of $\log p_\theta$ change for samples | $1$ | $R_\theta(o)$ |
+| Differentiate per-trajectory loss? | Yes | Yes |
+| Credit rewards what? | Next-token prediction | Next-token arrival |
+| Differentiate sampling distribution? | No | Yes |
+
+: Comparison {#tbl-comparison}
+
+Pictured is the particular example of reinforcement learning with verifiable rewards (RLVR), which has $\theta$-independent reward $R_\theta(o)=1$ if $o_\text{end}$ is desirable, and $0$ if not. Notice that it gives no explicit direct signal[^2] to intermediate tokens.
+
+## Credit assignment
+
+This One Simple Trick will 10x your understanding: if you want to better understand how a neural network learns, don't just look at its objective---look at its gradient. Especially if network samples are used to estimate an objective, some learning tendencies only become clear once you think through the derivative.
+
+In RL, the key difference is that the sampling distribution is not just frozen data $D$, but continuations of that data produced by the model itself. This gives a signal during training---and in fact, *the only* training signal in much of the RL (in particular, RLVR) that happens on LLMs:
+
+$$
+\begin{aligned}
+\nabla_\theta L^{RL}(\theta\mid D)
+&= \mathbb{E}_{q\sim D}
+   \int \nabla_\theta
+   [S_\theta(o)p_\theta(o|q)]\,do \\[6pt]
+&= \mathbb{E}_{q\sim D}
+   \Bigg[
+   \mathbb{E}_{o\mid q\sim p_\theta}
+   \bigg[
+   \nabla_\theta S_\theta(o)
+   + S_\theta(o)\cdot
+   \nabla_\theta \log p_\theta(o|q)
+   \bigg]
+   \Bigg] \\[6pt]
+&= \boxed{
+   \mathbb{E}_{q\sim D,\;o\mid q\sim p_\theta}
+   \bigg[
+   -R(o)\cdot\nabla_\theta\log p_\theta(o|q)
+   \bigg]
+   }
+\end{aligned}
+$$
+
+if $R_\theta(o)=R(o)$ is independent of $\theta$ (typical, and represents an exogenous assignment of rewards, as opposed to letting the model also learn the task's reward function).
+
+Compare this to the SFT gradient:
+
+$$
+\begin{aligned}
+\nabla_\theta L^{SFT}(\theta\mid D)
+&= \mathbb{E}_{\tau\sim D}
+   [\nabla_\theta S_\theta(\tau)] \\[6pt]
+&= \boxed{
+   \mathbb{E}_{\tau\sim D}
+   [-1\cdot\nabla_\theta\log p_\theta(\tau)]
+   }
+\end{aligned}
+$$
+
+Both gradients are expectations over entire trajectories of a policy gradient-type expression involving $\nabla_\theta \log p_\theta(\tau)$, the gradient of the log-likelihood, which pushes $\theta$ in a direction that makes $\tau$ more probable. And both assign trajectory-wide credit. But the difference is in what is rewarded, and how:
+
+1. SFT pushes up the log-likelihood of $\tau$ in the data, with intensity $1$. All trajectories in $D$ are rewarded equally.
+
+2. RL pushes up the log-likelihood of continuations $o$ that it generated, with differential intensity $R(o)$. Successful $o$ get a bigger boost than unsuccessful ones.
+
+This information might not have been obvious from the objectives alone.
+
+## Why ever choose one over the other?
+
+My takeaway is that SFT is a special case of RL. It is usable only when complete exemplars $\tau$ of a desired behavior exist; in that case, SFT just emulates them, without prejudice for any sample over another. This is a principled, uniform kind of signal boosting[^3].
+
+On the other hand, RL is *all you can do* when full demonstrations do not exist---the model must generate the intermediate tokens itself---but where the outcomes (the "final tokens") are easy to evaluate and score as being desirable or not. The thinking is: maybe *correctness* of the process is hard (or, in some contexts, pointless) to gauge, but its *usefulness* can be much easier to quantify, especially if usefulness is construed as "does this process help me arrive at a rewarded result?" [^4]
+
+Which one you use depends on whether you are grooving an existing behavior or developing a new one.
+
+[^1]: A smaller difference lies in---as presented---how $S_\theta$ is calculated: for SFT, it is calculated before generation, based on the mass assigned to the *actual* next token; for RL, the model actually generates the last token and halts, and that generated token is scored against the collection of desired tokens. So, one samples to score, the other typically does not. But this is more a common distinction than a necessary one; one can imagine both sampling before scoring.
+
+[^2]: However, other schemes that reward process tokens are possible, and in fact are used in domains like robotics; just less so in the LLM world, since it is hard for a trainer to figure out how to assign credit to individual process tokens---it is far easier to just grade the correctness of the final output, or evaluate some more global notions of quality.
+
+[^3]: Knowing this, one can imagine alternative kinds of SFT that signal-boost more or less aggressively, with credit $p_\theta(\tau)$ or $1/p_\theta(\tau)$ instead of $1$.
+
+[^4]: In RL, the bet is: terminal usefulness is a good proxy for unspecified/hard-to-specify procedural usefulness. In RL for math (which seems to have mostly proceeded through the DeepSeek formula: GRPO + RLVR, alternating with behavior-distilling SFT), this takes the concrete form of: final-answer correctness should itself be a good proxy for intermediate-reasoning correctness (and secondarily and more hopefully, even helpfulness, clarity, etc).

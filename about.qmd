@@ -1,0 +1,23 @@
+---
+title: "About"
+---
+
+## Introduction
+
+Huh.
+
+## Interests
+
+I am interested in machine learning for the power grid.
+I care deeply about responsible deployment of AI, and
+want to learn more about and contribute to the project
+of alignment.
+
+As a mathematician and lifelong physics student, I am
+fascinated by the conceptual underpinnings of AI
+architecture and training. As an engineer-to-be,
+I am trying to learn how to work with the stuff
+on concrete problems.
+
+If not at a computer, I am probably climbing, or maybe
+outside.

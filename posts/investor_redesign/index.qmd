@@ -1,0 +1,332 @@
+---
+title: "Rethinking the RL investor: state spaces and direct optimization"
+date: "2026-12-23"
+categories: [Machine Learning, Reinforcement Learning, Mathematics]
+toc: true
+number-sections: true
+---
+
+For a while I have been playing around with building a retirement investing agent. There's [yearly data](#ref-jorda) going back to 1870 for 16 countries on things like domestic inflation, stock and bond returns, debt-to-GDP ratios, etc. that serves as a great substrate for building and running simulations of synthetic "index funds." Most recently, I paired PPO with a Monte Carlo planning module, and learned that the agent learns a nearly constant 100\% stock allocation, and does this regardless of (1) objective---maximizing bequest, or minimizing probability of running out of money---(2) simulation---historical backtest, or block bootstrap simulation---or (3) planning. Both are very much in line with [this paper](#ref-cederburg), which has been a bit of an obsession of mine.
+
+But I realized that I did not build true state space models into either the agent or the planner. Here I want to sketch out what that looks like. Afterwards, I consider a more direct alternative.
+
+## The set-up
+
+Let us set up the retirement investing problem. At the end of every year $t$, each country $c$ reports a number of macroeconomic variables
+
+$$
+x^c_t = [\underbrace{r^{c,eq}_t, r^{c,bond}_t, r^{c,ieq}_t, r^{c,ibond}_t}_{=:r^c_t}, r^{c,inf}_t, r^{c,dtg}_t, \dots] \in X
+$$
+
+including real returns to equity, bonds, international equity, and international bonds, as well as the annual inflation rate, the debt-to-GDP growth rate, etc. Observing this, a retired investor in country $c$ with previous real wealth $W_{t-1}$, previous age $age_{t-1}$, and previous portfolio weights
+
+$$
+a_{t-1} = [a^{eq}_{t-1}, a^{bond}_{t-1}, a^{ieq}_{t-1}, a^{ibond}_{t-1}] \in \Delta^3 :=\{(a^1, a^2, a^3, a^4)\mid \sum_i a^i = 1, a_i\geq 0\}
+$$
+
+experiences the following changes:
+
+1. **Accumulation**. The portfolio collects returns:
+
+    $$
+    W_t':=(1+\langle a_{t-1}, r^c_t\rangle)W_{t-1}.
+    $$
+
+    Since each asset class represents limited liability instruments, the inner product (the return on the portfolio) is always $\geq -1$.  Thus, assuming $W_{t-1}\geq 0$, it is also true that $W_t'\geq 0$.
+
+2. **Withdrawal**. At the end of each year, the investor attempts to withdraw a constant real amount $\omega$ to fund his lifestyle for the coming year. We assume that he cannot go into debt, meaning that he cannot withdraw more than he has:
+
+    $$
+    W_t:=(W_t'-\omega)^+.
+    $$
+
+    Points 1 and 2 govern wealth evolution; thus, due to limited liability and an inability to go into debt, if the agent starts with $W_0\geq 0$, then for all future $t$ he will have $W_t\geq 0$ at the end of year $t$.
+
+3. **Aging**. The investor has lived through the full year:
+
+    $$
+    age_{t} = age_{t-1} + 1.
+    $$
+
+    This variable is important for the agent to track because it may need to learn details of the distribution of lifespans it can reasonably have.
+
+4. **Reallocation**. If $W_t\neq 0$, the investor has the option to reallocate his portfolio frictionlessly:
+
+    $$
+    a_{t-1}\mapsto a_t.
+    $$
+
+    If $W_t=0$, the investor is financially ruined, and his trajectory ends at the end of year $t$.
+
+Whenever the investor's trajectory ends at time $T$---either ruin or death---$W_T$ is left as a bequest. Note that in effect the investor is "small": he responds to the market, but does not affect the market. Only his **internal state**
+
+$$
+i_t:= (W_t, age_t)
+$$
+
+responds to his actions. Note that $i_t$ has a right to be called a "state" because its transition is functionally determined by its previous instance, the previous action, and the current observation:
+
+$$
+\boxed{i_t \overset{!}{=} F(i_{t-1}, a_{t-1}, x^c_t).}
+$$
+
+In contrast, $x^c_t$ is likely not a state: it is determined by likely much more information than $x^c_{t-1}$ provides. We call it just an **observation**.
+
+To decide on his next allocation $a_t$, the investor has:
+
+1. his past states $i_{\leq t}$---equivalently, his current state $i_t$;
+
+2. the history of macroeconomic observations $x^c_{\leq t}$.
+
+We suppose $a_t$ is selected according to a parametric **policy**
+
+$$
+a_t \sim \pi_\theta(-|c_t)
+$$
+
+where $c_t$ is some condition that does not see beyond time $t$.
+
+**The key question: what is an appropriate choice of $c_t$?**
+In what follows, we drop the superscript $c$ and just write $x_t$.
+
+## First idea: state space lift
+
+In my original attempt, I simply took the condition to be the maximal thing[^1]: $c_t := (i_t, x_{\leq t})$, and therefore
+
+$$
+\boxed{a_t \sim \pi_\theta(-|i_t, x_{\leq t})\quad \text{(Attempt \#1)}}
+$$
+
+This was certainly a sensible choice: take all that is visible, and let the agent decide what to use and how. And in a way, this is all we can do.
+
+But the issue is that $c_t$ is likely not a state, because even $x_{\leq t}$---let alone just $x_t$---is not a state. This violates one of the conditions of RL that I hadn't looked at closely: that the environment transitions through transparent, fully-observable states.
+
+### Second attempt
+
+We can address this by explicitly introducing a state-based design, taking to heart that each $x_t$ is just an observation.
+
+In the style of a sequential VAE, posit a latent space $Z$ living "above" our observation space $X$, and measurement, transition, and inference distributions
+
+$$
+m_\theta(x_t|z_{\leq t}), \quad t_\theta(z_t|z_{\leq t-1}), \quad q_\phi(z_t|x_t, z_{\leq t-1}).
+$$
+
+Train them by minimizing the expected variational free energy. Here, $z_t$ is a **latent vector** and the whole latent history $z_{\leq t}$ is what we call the **latent state**---the object that we hypothesize is the closest to being a true state of the market in the Markov sense.
+
+Thus the full state
+
+$$
+\boxed{s_t := (\underbrace{i_t}_\text{agent}, \underbrace{z_{\leq t}}_\text{market})}
+$$
+
+of the entire system decomposes into an internal agent state that evolves in a known functional manner, and a market latent state that evolves in a way $t_\theta$ that the neural network will try to model. The revised agent makes decisions based on a policy that has the form
+
+$$
+\boxed{a_t \sim \pi_\theta(-|i_t, z_{\leq t})\quad \text{(Attempt \#2)}}
+$$
+
+[INSERT FIGURE!]
+
+The state-space conception introduces a strong inductive bias to the problem: to make a decision, the agent must first infer the current state from observation history.
+
+### Does it make a difference here?
+
+It seems that the answer is no. Regardless of objective, simulation, or access to planning, the agent that is given access to learned state dynamics and inference does not learn a different policy than the naive agent limited purely to observables: both settle on a narrow, constant policy of nearly 100\% in equity---either domestic stocks if they can only invest domestically, or international stocks if they have access to those.
+
+## Second idea: direct optimization
+
+In the basic RL set-up, the goal of the agent is to learn a policy $\pi_\theta(a|s)$ for sampling actions given environment states that maximizes some trajectory-wide utility
+
+$$
+J(\theta):=\mathbb{E}_{\tau \sim P_\theta}[U(\tau)],
+$$
+
+where
+
+$$
+P_\theta(\tau)=p(s_0)\prod_{t=0}^{|\tau|} \pi_\theta(a_t|s_t) \prod_{t=1}^{|\tau|} p(s_t|a_{t-1}, s_{t-1})
+$$
+
+is the trajectory distribution determined by the combination of the environment and the agent policy. The utility is generally some discounted accumulation[^2] of per-action rewards
+
+$$
+U(\tau):=\sum_{t=0}^{|\tau|} \gamma^t R(a_t, s_t)
+$$
+
+for some discount factor $\gamma \in (0,1]$ that measures resistance to short-term gratification.
+
+Most of the RL algorithms I've encountered---actor-critic, PPO, GRPO---have the property of being very general: they require no knowledge[^3] of how the environment produces state transitions $p(s_t|a_{t-1},s_{t-1})$, or how it produces the rewards $R(a_t,s_t)$. These quantities just come to the agent as vectors and numbers after each action. In this context, the gradient is
+
+$$
+\boxed{\nabla_\theta J = \mathbb{E}_{\tau\sim P_\theta}\bigg[U(\tau)\sum_{t=1}^{|\tau|}\nabla_\theta \log \pi_\theta(a_t|s_t)\bigg].}
+$$
+
+It is called a **policy gradient** because the gradient is applied to the only possible thing: the policy.
+
+But what if we do know something about $p$ and $U$?  Can we use that knowledge to sharpen our algorithm?
+
+In the investor example, we in fact have some access to both:
+
+1. **Rewards**. We are the ones who choose the reward scheme for the investor, in the form of an explicit function
+
+    $$
+    R(a_t, s_t, done_t)=R(a_t,x_t, done_t)
+    $$
+
+    where include $done_t$ to allow for a special terminal form. For example, we could simply reward the agent each year for not running out of money by putting
+
+    $$
+    R_{survive}(a_t,s_t,done_t)=\begin{cases} 1 & \text{if }done_t=0,\\
+    0 &\text{if }done_t=1. \end{cases}
+    $$
+
+    Alternatively, we could reward the agent for relative incremental gains
+
+    $$
+    R_{wealth}(a_t,s_t,done_t) = \begin{cases} \frac{W_t-W_{t-1}}{W_0} &\text{if } done_t=0,\\ \frac{W_t}{W_0} &\text{if }done_t=1.\end{cases}
+    $$
+
+    and give a reward for leaving a bequest.
+
+2. **Transition**. Recall that the internal agent state $i_t=(W_t, age_t)$ actually evolves deterministically and transparently, provided $r_t:=x_t[:4]$ is known:
+
+    $$
+    i_t = F(i_{t-1}, a_{t-1}, x_t)
+    $$
+
+    or in more detail
+
+    $$
+    \begin{aligned}
+    W_t &= ((1+\langle a_{t-1}, r_t\rangle)W_{t-1} - \omega)^+,\\
+    age_t &= age_{t-1} + 1.
+    \end{aligned}
+    $$
+
+    Additionally, we could use the stochastic transition $t_\theta(z_t|z_{<t})$ to obtain a fully concrete theory of state transitions; see [FIGURE!!]
+
+Let us describe this new set-up more generally. Suppose first that we can write down a function $F$ that implements state transitions as
+
+$$
+s_t = F(s_{t-1}, a_{t-1}, \epsilon_t)
+$$
+
+for some randomness $\epsilon_t\sim P(-|\epsilon_{t-1})$. Assuming the policy $\pi_\theta(a_t|s_t)$ is from a reparametrizable family---for example, a Gaussian family
+
+$$
+a_t = \mu_\theta(s_t) + \sqrt{\Sigma_\theta(s_t)}\epsilon, \quad \epsilon\sim N(0,1)
+$$
+
+---then $a_{t-1}$ is a function of $s_{t-1}$ and the noise $\epsilon$, which we incorporate into $\epsilon_t$ to rewrite
+
+$$
+s_t = F(s_{t-1}, \epsilon_t, \theta).
+$$
+
+Since this is iterative in the state, $s_t$ is really just a function of $s_0$, which is itself drawn from some initial distribution $\rho_\theta(s_0)$---whose randomness we again just absorb into $\epsilon_0$---giving a final form
+
+$$
+\boxed{s_t = F(\epsilon_t, \theta)}.
+$$
+
+This says that there is a purely stochastic sequence $\epsilon_t|\epsilon_{t-1}\sim P_0$ that unrolls on its own, and functionally determines the actual states with the help of the parameter $\theta$. We may therefore replace
+
+$$
+\tau \sim P_\theta \quad \Leftrightarrow \quad \epsilon \sim P_0, \, \tau=F(\epsilon,\theta)
+$$
+
+and write the objective as
+
+$$
+J(\theta) = \mathbb{E}_{\epsilon\sim P_0,\, \tau=F(\epsilon,\theta)}[U(\tau)].
+$$
+
+Suppose further that we can write down $U$, say by writing down $R(a_t,s_t)$. Assuming that both $F$ and $U$ are $C^1$ functions in the appropriate arguments, we can therefore present the same gradient $\nabla_\theta J$ as
+
+$$
+\begin{aligned}
+\nabla_\theta J &=\nabla_\theta \mathbb{E}_{\epsilon\sim P_0}[U(F(\epsilon,\theta))]\\
+&=\boxed{\mathbb{E}_{\epsilon\sim P_0}\bigg[\nabla_\tau U\big|_{F(\epsilon,\theta)}\cdot \nabla_\theta F\big|_{\epsilon,\theta}\bigg]}
+\end{aligned}
+$$
+
+This is **not** a policy gradient---instead of differentiating just through the policy, it differentiates explicitly through the environment (as captured by $U$ and $F$) in order to capture the burgeoning consequences of actions. This is made possible by the concreteness of $U$ and $F$.
+
+|  | **Direct optimization** | **Policy gradient (e.g. PPO)** |
+|---|---|---|
+| optimize | $J(\theta)$ | $J(\theta)$ |
+| gradient source | differentiable consequences of actions | log probabilities of sampled actions |
+| acceptable black box | $\epsilon\sim P_0$ | reward assignment, environ transition |
+| required knowledge | explicit $U, F$ | minimal |
+| what is sampled? | environmental randomness $\epsilon$ | entire trajectories $\tau \sim P_\theta$ |
+| value model | optional | yes (maybe even a critic) |
+| main limit | non-smooth $U, F$; long computational graphs | high variance, low sample efficiency |
+| seems most ideal for | learning in a simulation | learning through deployment |
+
+: Compare methods {#tbl-compare-methods}
+
+Policy gradient methods are remarkably general: the agent just needs to receive rewards and experience transitions, but needs no functional knowledge of how either is calculated. These quantities can be unknown, discountinuous, rely on complicated logic, etc; all optimization does in this case is differentiate the agent's log probabilities, and groove chains of decisions based on their global realized reward. It is how an agent can learn simply from experiencing an environment---real or simulated.
+
+Direct optimization, on the other hand, requires extensive, functional knowledge of the environment. It is the kind of knowledge necessary to simulate the environment---thus, if you have a simulation, you can consider direct optimization. That was the situation for my investing agent.
+
+## Lessons
+
+Understanding how to properly implement a state-space ontology has been a big theme for me this past month, and began with the realization that I had been running RL algorithms in environments where observations of the environment likely did not amount to full states.
+
+Realizing that there is a gap between observation and state made me think about the kinds of information that might be available to an agent about its environment, and how each added bit of knowledge can transform model design---from incorporating a planner to directly optimizing the agent. For the first time, it made me appreciate how general policy gradient algorithms are.
+
+Lastly, thinking through the shapes that computational graphs can take if you incorporate functional knowledge of the environment into the design made me revisit the details of gradient calculations, and taught me some basic but important things. In particular, thinking about direct optimization clarified for me what kinds of things one can and cannot differentiate through: namely, **pure samples cannot carry gradients**; to carry a gradient, you must be functionally determined by at least one gradient-carrying variable.
+
+As the main example, consider a conditional distribution $p(b|a)$. Even if $a$ carries grad, samples $b|a\sim p$ will not. But everything changes if you can reparametrize the samples as
+
+$$
+b|a \overset{d}{=} f(a) + \sum_{i=1}^k g_i(a)D_i
+$$
+
+where $f,g_i$ are functions and $D_i$ are distributions. In this case, a sample $b$ is a **function** of $a$ and some sampled randomness $d_i\sim D_i$:
+
+$$
+b = F(a,\{d_i\}).
+$$
+
+While the $d_i$ again cannot carry grad, $a$ might, and would transfer it to $b$:
+
+$$
+\nabla_ab = \nabla_a f|_a + \sum_{i=1}^k \nabla_ag|_a \cdot d_i.
+$$
+
+This is how `.rsample()` in PyTorch allows gradients to propagate, while `.sample()` prohibits them. Knowing when to use each one is very important in the land of variational inference.
+
+
+## References
+
+1. [Jordà, Ò., Knoll, K., Kuvshinov, D., Schularick, M., & Taylor, A. M. (2019).]{#ref-jorda}
+   [The Rate of Return on Everything, 1870–2015](https://doi.org/10.1093/qje/qjz012).
+   *The Quarterly Journal of Economics*, 134(3), 1225–1298.
+
+2. [Anarkulova, A., Cederburg, S., & O'Doherty, M. S. (2026).]{#ref-cederburg}
+   [Beyond the Status Quo: A Critical Assessment of Lifecycle Investment Advice](https://doi.org/10.2139/ssrn.4590406).
+   Working paper.
+
+
+[^1]: The main implementation issue is how to deal with the variable-length piece $x_{\leq t}$. One option is to use a transformer. Another option, which I actually chose, is to use of a recurrent neural network with persistent memory space $M_X$
+
+    $$
+    \begin{aligned}
+    GRU: X\times M_X &\to M_X\\
+    (x_t, e_{t-1}) &\mapsto e_t
+    \end{aligned}
+    $$
+
+    to compress the variable-length history into a fixed-size "summary/memory" vector. So practically,
+
+    $$
+    c_t:=(i_t, e_t),
+    $$
+
+    or even $c_t:=(i_t, x_t, e_{t-1})$ to make the most recent observation directly available.
+
+[^2]: This includes "terminal-only" utilities where reward is nonzero only at the very end.
+
+[^3]: They do, however, assume that you have access to the full states---which, as in the example above, is not always true, and so one must rework the architecture and theory for partially-observed environments.
+

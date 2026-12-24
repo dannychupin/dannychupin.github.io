@@ -1,0 +1,241 @@
+---
+title: "Anomaly detection #1: Where do neural state-space models come from?"
+date: "2026-12-5"
+categories: [Machine Learning, Time Series, Math]
+toc: true
+number-sections: true
+---
+
+I wrote a document explaining in detail how state space models and their training objectives "naturally" arise for sequence modeling problems. It was long, and somewhat defeated the point I wanted to make: the ingredients and their justifications should fit on a few pages, and by following your nose on a few basic insights you could have invented them yourself. So I tried again, with more diagrams and fewer words.
+
+## Physics: latent state space models and inference
+
+Suppose we have a physical system evolving in time---say, a spacecraft---and we periodically take measurements of it---position and velocity relative to Earth, battery level, processor temperature---using an array of sensors. Call the observations $x_t \in X$, where $\dim X$ is the number of sensors. Our goal:
+
+$$
+\boxed{\text{predict } x_{t+1}\text{, given the history }x_{\leq t}\text{ so far.}}
+$$
+
+We should realize three things:
+
+**Thing #1: Our measurements are probably incomplete**. The history $x_{\leq t}$, let alone $x_t$ on its own, most likely does not contain enough information[^1]; the sensors we happen to have are more likely an accident of availability, and less likely a sufficient ensemble for specifying perfect initial conditions for unique time evolution.
+
+Observations do not evolve---**states** do. Positing that such states $z_t\in Z$ exist and evolve as a discrete dynamical system
+
+$$
+\begin{aligned}
+    e:Z&\to Z\\
+    z_t&\mapsto z_{t+1}
+\end{aligned}
+$$
+
+while producing our observations through a measurement process
+
+$$
+\begin{aligned}
+    m:Z&\to X\\
+    z_t&\mapsto x_t
+\end{aligned}
+$$
+
+produces the basic ontology of classical mechanics: a hidden/latent space model "upstairs" governing the smattering of observations that we get access to "downstairs." In this picture, $m$ is a submersion: a projection onto a submanifold of observations inside $X$, whose large fibers $F_t := m^{-1}(x_t)$ consist of all the possible states that explain $x_t$.
+
+![States evolve upstairs, measurement yields observations downstairs.](svae_fig/states.png){#fig-states width="40%"}
+
+**Thing #2: Our measurements are noisy**. Measurement is apparently a set-valued function: we can make a number of distinct observations of seemingly the same state. Since we end up observing only one state each time, we encode this phenomenon by declaring $m$ to be a distribution-valued function
+
+$$
+m:Z\to \text{Dist}(X)
+$$
+
+that gives more probability mass $m(x_t|z_t)$ to observations that the mechanics of the universe and our sensors conspire to be likelier for us to make. Once we look, what we observe is a random sample drawn from $m$.
+
+**Thing #3: States might be probabilistic too.** Perhaps states are not classical, and have some fundamentally random component to their evolution. Thus we take evolution to be distribution-valued too:
+
+$$
+e: Z\to \text{Dist}(Z).
+$$
+
+::: {.callout-note collapse="true"}
+## Philosophy
+
+Though I have so far presented one perspective, distributions in fact wear multiple metaphysical hats in this theory.
+
+1.  For one, they can reflect **epistemic uncertainty** that humans have about the outcomes of measurement and state evolution. Human discernment is limited to macrostates, which are collections of distinct (micro)states. Even if microstates evolve deterministically under $e:Z\to Z$, the way the individual microstates constituting a starting macrostate bleed into different future macrostates produces the appearance of randomness to humans:
+
+    $$
+    e_\text{appear}:\text{Macro}(Z) \to \text{Dist}(\text{Macro}(Z)),
+    $$
+
+    And similarly
+
+    $$
+    m_\text{appear}: \text{Macro}(Z) \to \text{Dist}(X).
+    $$
+
+    In this set-up, the uncertainty is ontologically nonexistent; it is purely a feature of the beliefs of creatures with limited perception.
+
+2.  They can also reflect **ontological uncertainty** that the universe has about the outcomes of measurement and state evolution. Perhaps quantum mechanics is the fundamental theory of the universe, and so the universe is fundamentally probabilistic.
+
+Finally---and related to point 1---distributions also play a role in computationally accommodating epistemic uncertainty in model specification: to the extent $e, m$ are human-made *models* of the universe relying on a possibly incorrect specification of $\text{Macro}(Z)$ (which can arise from an incorrect specification of $Z$ itself), they can deal with missing pieces of the true $Z$ by increasing their fuzziness[^2], while still allowing the model to try to learn something sensible from what is still specified.
+
+Given this ability of distribution-valued $e,m$ to accommodate many different interpretations of uncertainty and error, I will drop the question of whether what we call "$Z$" in our model is the true state space $Z$, or just some piece of it $Z^-$, or $\text{Macro}(Z)$, or $\text{Macro}(Z^-)$, or anything else. Since we will be doing machine learning, we take the practical approach: make some choice of $Z$ for our $X$, give networks the freedom to learn distributions, see how well what they learn fits held-out data, pick a differently-sized $Z$, and repeat until we've found something that "performs well." We stay agnostic about whether the uncertainty is ontological or epistemic.
+:::
+
+We can realize another thing:
+
+**Thing #4: We can use our measurements to infer plausible states.** At time $t$, we have a whole history of observations $x_{\leq t}$ that we can try to use to infer the current state $z_t$:
+
+$$
+i: \text{Maps}([t], X) \to \text{Dist}(Z).
+$$
+
+Here, $[t]=\{1, \dots, t\}$, and so $\text{Maps}([t],X)=X^t$. Everything we have discussed fits together in the following two-timestep diagram:
+
+![Measurement (blue), evolution (pink), inference (green). Unlike the source/condition of $e,m$ (highlighted green), the source/condition of $i$ (highlighted purple) is an entire variable-length history.](svae_fig/slssm.png){#fig-slssm width="50%"}
+
+This diagram, like most others we will write, will follow the following conventions:
+
+1.  it is commutative if you ignore the green inference arrows;
+
+2.  it is drawn in the physically conceivable idealization where $e, m$ are functions, i.e. Dirac delta-valued distributions. Note on the other hand that inference can never be a function---unless $m$ is injective---because we only ever get a partial view of states through measurement, and thus there is always residual epistemic uncertainty about what the current state actually is. We denote its essential distribution-valued nature by singling it out with a squiggly arrow.
+
+**Thing #5: RNNs can compress variable-length history into a space of constant size.** As written, $i$ takes inputs of variable size. While a transformer can implement this directly, an RNN compresses input history into a running memory vector:
+
+$$
+o_t="RNN(x_{\leq t})" =RNN(x_t, o_{t-1})
+$$
+
+where the second equality shows the actual iterative computation. Calling $o_t$ the **observation history/summary** and calling its home $\mathcal{O}$ lets us write
+
+$$
+\underbrace{X}_\text{current}\times \underbrace{\mathcal{O}}_\text{past history} \xrightarrow{RNN} \underbrace{\mathcal{O}}_\text{updated history}.
+$$
+
+This allows us to present inference as
+
+$$
+i: \mathcal{O} \to \text{Dist}(Z).
+$$
+
+Similarly, let us use an RNN to compress $Z$ history into a space we'll call $\mathcal{S}$:
+
+$$
+RNN:Z\times \mathcal{S} \to \mathcal{S}.
+$$
+
+Note the elastic, contextual meanings of $\mathcal{O}$ and $\mathcal{S}$: they can represent past history, or they can represent updated history. The specific meaning depends on what else is around.
+
+These produce useful correspondences that give the following implementation-ready revision to the above diagram:
+
+![Translation using RNNs and their memory spaces $\mathcal{O},\mathcal{S}$.](svae_fig/slssm_o.png){#fig-slssm-o width="50%"}
+
+Conceptually, the two RNNs build translations that allow us to view $e,m,i$ as projections of their lifts $\widetilde{e}, \widetilde{m}, \widetilde{i}$ to $\mathcal{O}$ and $\mathcal{S}$:
+
+![Through RNNs, $e,m,i$ lift to operations on memory spaces.](svae_fig/tildes.png){#fig-tildes width="20%"}
+
+## Training
+
+Inference $i$ allows us to iteratively construct a lift $z_{\leq T}$ of a trajectory of observations $x_{\leq T}$: observe $x_t$, use $x_{\leq t}$ to get a lift $\hat{z}_t$, observe $x_{t+1}$, use $x_{\leq t+1}$ to get a lift $\hat{z}_{t+1}$, etc. It inspires us to contemplate the idea of looking for $e,m, i$ by putting them into a parametric family $\{e_\theta, m_\theta, i_\theta\}_{\theta \in \Theta}$, scoring each triple by how well they reproduce a dataset $D$ of observed trajectories $x_{\leq T}$
+
+$$
+L(\theta):= \mathbb{E}_{x_{\leq T}\sim D}[\text{loss}(x_{\leq T}, \theta)],
+$$
+
+and finding $\theta_* := \text{argmin}_\theta \,L(\theta)$.
+
+The question is: what should we take to be $\text{loss}(x_{\leq T}, \theta)$? For a start, what properties do we want to be true, and can we phrase them in terms of the smallness or largeness of some quantity?
+
+1.  **Inference is a good approximate section of measurement.** The observed $x_t$ is given high mass by measurements of the inference:
+
+    $$
+    \mathbb{E}_{z_t|x_{\leq t} \sim i}[m(x_t|z_t)]\quad \text{is big}
+    $$
+
+2.  **Prediction is accurate.** The best guess for $x_t$ from knowing $x_{<t}$ should not be far off:
+
+    $$
+    \mathbb{E}_{z_{t-1}|x_{<t} \sim i}\bigg[\mathbb{E}_{z_t|z_{t-1} \sim e}[m(x_t|z_t)]\bigg]\quad \text{is big}
+    $$
+
+    One can turn the same idea into an alternative objective by recasting it as **inference should not represent a big belief update:**
+
+    $$
+    \mathbb{E}_{z_{t-1}|x_{<t} \sim i}\bigg[D_{KL}(i(-|x_{\leq t})||e(-|z_{t-1}))\bigg]\quad \text{is small}
+    $$
+
+    Here $e(-|z_{t-1})$, from an inferred $z_{t-1}$, represents the **prior belief** about where the next state will be before knowing $x_t$, while $i(-|x_{\leq t})$ represents the **posterior belief** that has taken $x_t$ into account. The KL divergence is a measure of the size of the update to beliefs about plausible $z_t$ produced by observing $x_t$.
+
+![Loss terms, as they appear in the two-timestep diagram. The orange and red arrows represent the first two, and the two purple arrows reflect the quantities compared by the KL divergence.](svae_fig/loss_diag.png){#fig-loss-diag width="50%"}
+
+@fig-loss-diag illustrates the terms on the two-timestep diagram. All of these are reasonable, and are among the first things one might write down as objectives, or parts of an objective. In fact, a combination of a modification of 1 and the second view on 2 ends up being most successful in training a robust *inference* model---check out the section on **ELBO loss** in the bigger document. There is a more conceptual argument for ELBO from the theory of Bayesian learning and the variational definition of the true posterior.
+
+With this architecture and training objective, we have built a **stochastic latent state space model (SLSSM)**: the latent (hidden) state space is $Z$, and the "stochastic" part, as far as I can tell, is mostly to do with $e$ being distribution-valued. But hey---actually, everything is distribution-valued!
+
+## Expressivity: latent history is (closer to) the true state
+
+So far, $Z$ was the hidden/latent state space where states $z_t$ lived. But at any time $t$ we have access to not just $z_t$: we also have access to all the lifts $z_{\leq t}$! Shouldn't we use this extra information for everything that takes $z_t$ as a condition?
+
+It depends. SLSSMs are predicated on the hypothesis that $Z$ is the full state space, and if this hypothesis holds, then $z_{<t}$ should have no additional information to offer $z_t$. But practically, of course it does: the model's $Z$ is our choice, and it is a guess. We can keep track of all of $z_{\leq t}$ as "the true state" as insurance against choosing too small a $Z$.
+
+That is the fundamental idea taking an SLSSM to **SVAE+C** (my initialism): **sequential variational autoencoder with (stochastic) connection**[^3]. Effectively, the new hypothesis pairs with the RNN design choice to state that
+
+$$
+s_t := RNN(z_t, s_{t-1}) \in \mathcal{S}
+$$
+
+is the true state, and therefore that $\mathcal{S}$ is the true state space; the vectors $z_t\in Z$ get demoted to **latent vectors** in **latent space**. The new diagram is:
+
+![The SVAE+C correction: all source conditions are now memory spaces.](svae_fig/svae.png){#fig-svae width="50%"}
+
+Our price for this greater expressivity is somewhat less interpretability. Now, the burden of statehood is divisible between the latent $z_t$ and the previous latent history $z_{<t}$. The model can put up with one being uninformative as long as the other is strong; it is up to the researcher to peer into $Z\times \mathcal{S}$ to see which components are learning helpful roles. The same, however, would have been true of $Z$ alone.
+
+![Apologies for the accidental change in notation. RNNs unify SVAE+C networks $e,m,i$ (pictured as $t,p,q$) into distribution-valued functions on $\text{current}\times \text{past}$.](svae_fig/iterative.png){#fig-iterative width="50%"}
+
+**Peering into $\mathcal{S}$.** Here is what this insurance of folding $\mathcal{S}$ into the state space can buy. An SVAE+C with a 1-dimensional $Z$ and $4$-dimensional memory spaces $\mathcal{O}, \mathcal{S}$ can learn the true circular lifts of purely positional observations of 1-dimensional shifted simple harmonic oscillators
+
+$$
+x(t) = A\sin (\omega t + \phi) + B.
+$$
+
+![Original clean sequence, and the corruption: two point anomalies and a frequency change.](svae_fig/sensor_seq.png){#fig-sensor-seq width="100%"}
+
+The images in @fig-sensor-latent are projections onto the first two principal components of $Z\times \mathcal{O}$. The learned representation is sufficiently robust to detect some anomalies---e.g. a jump from one circle to another in the event of a sudden change in frequency. Thus, components of $\mathcal{O}$ are retaining true state-level information that is complementary to that in $Z$.
+
+![PCA on $Z\times \mathcal{S}$ shows that the learned latent representation is sufficiently rich to apparently detect the point anomalies and frequency change.](svae_fig/sensor_latent.png){#fig-sensor-latent width="70%"}
+
+## Summary and practical concerns
+
+We have built the following networks:
+
+| Name | Network | Role |
+|---|---|---|
+| Measurement | $m(x_t\mid s_t)$ | Generate observations from latent states |
+| Evolution | $e(z_{t+1}\mid s_t)$ | Model the stochastic physics of state transitions |
+| Latent RNN | $s_t = RNN(z_t, s_{t-1})$ | Complete latent vectors to latent states |
+| Inference | $i(z_t\mid o_t)$ | Justify observed $x_t$ with a latent vector |
+| Observation RNN | $o_t = RNN(x_t, o_{t-1})$ | Compress observation history |
+
+: Sequential VAE with stochastic connection: Theory {#tab-svae-theory}
+
+Theoretically, I find this to be the simplest and most enlightening picture of the SVAE+C architecture. Practically though, people often "undo the effect of the RNNs" in the conditions, in order to give networks more ready-to-use information from $X,Z$ instead of just $\mathcal{O}, \mathcal{S}$:
+
+1.  **For measurement and evolution:** instead of access to the post-RNN $s_t$, give them explicit access to the current (inferred) latent $z_t$, plus past latent history $s_{t-1}$:
+
+    $$
+    m(x_t|z_t, s_{t-1}), \quad e(z_{t+1}|z_t, s_{t-1});
+    $$
+
+2.  **For inference:** similarly, give $i$ access to $x_t$ and $o_{t-1}$ instead of $o_t$. Additionally, give it access to the past inferred $s_{t-1}$, and perhaps even to $z_{t-1}$ explicitly, as both are readily available.
+
+    $$
+    i(z_t|x_t, o_{t-1}, z_{t-1}, s_{t-1})
+    $$
+
+This biases our networks towards making the most use of the most recent observations and latents.
+
+[^1]: If the system were something simple like a point particle and we just measured its position $x_t$, then we would have enough data to make justifiable predictions $x_{t+1}$: while $x_t$ alone would not suffice, the history $x_{\leq t}$ would in particular let us approximate the current velocity as $\hat{v}_t :=\frac{x_t - x_{t-1}}{\Delta t}$, giving an estimate $\hat{x}_{t+1} := x_t + \Delta t \cdot \hat{v}_t$. If we knew the force $F$, we could get an even more accurate answer by adjusting for the change in $v_t$, etc.
+
+[^2]: An external omniscient observer might describe the model as thinking: "I'm not given access to velocity as a piece of the model state space, so to compensate I will build extra 'fuzz' around positions that is of size close to typical velocity magnitudes."
+
+[^3]: The "connection" part is our dynamic, conditional distribution $e:Z\to \text{Dist}(Z)$, which typical SVAEs lack; their $e$ is simply a static prior $p\in \text{Dist}(Z)$.
