@@ -29,14 +29,16 @@ You can check out some of the materials from the summer 2023 session here:
 One of the delights of being a student was hearing and giving talks in learning seminars!
 Here are a few of mine that got into halfway decent shape.
 
-
 ### 2022
-- Beilinson-Bernstein Localization---a more pictured and example-driven reprise of a much earlier attempt.
+- [Beilinson-Bernstein Localization](files/talks/bb_loc.pdf)---a more pictured and example-driven reprise of a much earlier attempt.
 
 ### 2021
+- [Let's categorify the Hecke algebra!](files/talks/hecke.pdf)
 
 ### 2020
 - [Non-Abelian Poincare Duality](files/talks/Non_abelian_Poincare_duality.pdf)
+- [Full dualizability of fusion categories](files/talks/fusion_cats.pdf)
+- [Springer theory](files/talks/springer1.pdf) and [the Hitchin fibration](files/talks/springer2.pdf)
 
 ### 2019
 - [Kashiwara's Theorem and Verdier Duality for D-Modules](files/talks/Kashiwara_s_theorem_and_Verdier_duality_for_D_modules.pdf)
@@ -48,8 +50,8 @@ Here are a few of mine that got into halfway decent shape.
 ### 2017 and before
 - [Compactness and Orientability in Seiberg-Witten theory](files/talks/Compactness_and_Orientability_in_Seiberg_Witten_Talk_Fall_2017.pdf)
 - [Verdier Duality](files/talks/Verdier_Duality_Talk_Fall_2017.pdf)
-- [Toric Herzebruch-Riemann-Roch](files/talks/SAGS__Toric_HRR_theorem.pdf)
-- [Beilonson-Bernstein Localization](files/talks/Beilinson_Bernstein_Localization.pdf)
+- [Toric Hirzebruch-Riemann-Roch](files/talks/SAGS__Toric_HRR_theorem.pdf)
+- [Beilinson-Bernstein Localization](files/talks/Beilinson_Bernstein_Localization.pdf)
 
 
 

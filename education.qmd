@@ -9,7 +9,7 @@ UC Berkeley, 2023.
 I enjoyed thinking about symplectic topology and algebraic geometry in the language of category theory.
 My [thesis](files/theses/berkeley_thesis.pdf) looked for conditions under which a category of sheaves with
 singular support on a union of Lagrangian pieces can be reconstructed from
-sheaves with singular support on those pieces.
+sheaves with singular support on those pieces. A talk version is [here](files/talks/thesis_talk.pdf).
 
 ## B.S. in Math, B.A. in Plan II
 

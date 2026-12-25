@@ -4,7 +4,7 @@ project:
     - "files/"
 
 website:
-  title: "Hello it's me!"
+  title: "Hi, it's Danny!"
   site-url: https://dannychupin.github.io
   navbar:
     left:
