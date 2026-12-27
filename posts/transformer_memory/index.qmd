@@ -1,0 +1,186 @@
+---
+title: "Transformers have two kinds of memory"
+date: "2026-11-23"
+categories: [Machine Learning]
+toc: true
+number-sections: true
+---
+
+Transformers store long-term memories in the parameters of their MLP layers, and short-term memories in their context windows. Self-attention is the mechanism that collects short-term memories that are relevant to the current token, and maps exactly onto a gradient step for associative recall in a Hopfield network.
+
+## What is associative memory?
+
+Let $\Xi:=\{\xi^\mu\}\subset \mathbb{R}^D$ be a collection of **memories**. A process of **associative recall** might look like a map
+
+$$
+\mathbb{R}^D \to \Xi
+$$
+
+that takes any "seed thought" $x\in \mathbb{R}^D$ and somehow returns the $\xi^\mu$ that "best matches" $x$. The theory of Hopfield networks frames this process as **gradient descent for the energy function**
+
+$$
+\boxed{E(x) := \frac{1}{2}\|x\|^2 - \frac{1}{\beta}\log \sum_\mu e^{\beta x \cdot\xi^\mu}, \quad \beta>0}
+$$
+
+where, upon staring at this function long enough, we realize that it is the correct kind of thing to look for if we agree that closeness and similarity should be modeled by the Euclidean norm and its inner product:
+
+1. **Local structure near a memory**. As $\beta\to \infty$,
+
+   $$
+   \frac{1}{\beta}\log\sum_\mu e^{\beta x\cdot \xi^\mu} \to \text{max}_\mu \{\langle x, \xi^\mu\rangle\},
+   $$
+
+   meaning that at large $\beta$,
+
+   $$
+   E(x) \approx \frac{1}{2}\|x\|^2-\text{max}_\mu\{x\cdot \xi^\mu\}
+   $$
+
+   Divide $\mathbb{R}^D$ into regions $R^\mu$ where $\xi^\mu$ is most similar. Then deep inside $R^\mu$,
+
+   $$
+   \begin{aligned}
+       E(x) &\approx \frac{1}{2}\|x\|^2 - x\cdot \xi^\mu\\
+       &=\frac{1}{2}\|x-\xi^\mu\|^2 - \underbrace{C^\mu}_\text{constant}
+   \end{aligned}
+   $$
+
+   which is a bowl that bottoms out at $x=\xi^\mu$. This is precisely the local picture that we would like; once we are deep inside $R^\mu$, $x$ can only roll down into a single memory.
+
+2. **Discrete update rule**. The gradient is
+
+   $$
+   \nabla E(x) := x - \sum_\mu p_\mu(x)\xi^\mu
+   $$
+
+   for a probability density
+
+   $$
+   \boxed{p_\mu(x) := \frac{e^{\beta x\cdot \xi^\mu}}{\sum_\nu e^{\beta x\cdot \xi^\nu}}}
+   $$
+
+   over $\Xi$. Note that the sum is a *convex linear combination of memories*; in this sense, **the memories compete for relevance**, weighted by their non-negative similarity scores $e^{\beta x\cdot \xi^\mu}$. Note that all critical points $\nabla E=0$ lie in the convex hull of $\Xi$.
+
+   Discretizing the above equation gives the update rule
+
+   $$
+   \boxed{x_{t+1} = \sum_\mu p_\mu(x_t)\xi^\mu}
+   $$
+
+   which instantiates the idea of taking a step towards the currently most similar memory. If you're already close to a memory---i.e. $x_k\cdot \xi^\mu \gg x_k\cdot \xi^{\nu\neq \mu}$---then $p_\mu(x_k)\approx 1$ and $x_{k+1}\approx \xi^\mu$: a single update can snap you right up against it.
+
+Staring at the form of $E$ a little longer, we can posit a more general form for it like
+
+$$
+E(x) = R(x) - F(S(x,\xi^1), \dots, S(x,\xi^{|\Xi|}))
+$$
+
+where $R$ is a positive regularization/"big bowl" term like $\frac{1}{2}\|x\|^2$ that prevents $-\nabla E$ from pushing $x$ off to infinity, $S$ is a similarity score, and $F$ is a multi-slotted aggregation function within which the similarities compete.
+
+This is the perspective that we need to steal from the theory of Hopfield networks.
+
+## Enter Transformers
+
+Compare the discrete update rule above
+
+$$
+x_{k+1} = \sum_\mu \text{softmax}_\mu\bigg(\beta \langle x_k, \xi^\mu\rangle\bigg) \xi^\mu
+$$
+
+to the self-attended
+
+$$
+\tilde{x}^\text{attn}_t = \underbrace{x_t}_\text{original} + \underbrace{\sum_{s\leq t}\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t, Kx_s\rangle\bigg) Vx_s}_\text{contextual enrichment}.
+$$
+
+It looks like the Hopfield update of $x_k$ consists of memories $\xi^\mu$ attending to $x_k$. I find the obverse more interesting: **self-attended contextual enrichment of $x_t$ is a single discrete gradient descent step** down an energy functional very similar to $E$ that is locally quadratic around $x_{s\leq t}$. As above, the softmax means that the prior tokens compete: contextual enrichment works within a "total attention budget" of $1$ that it splits across all previous tokens[^1].
+
+Transformers alternate self-attention and MLP layers. Do the MLP layers admit a similar interpretation in terms of associative memory? Well,
+
+$$
+\begin{aligned}
+    \tilde{x}^\text{MLP} &= \underbrace{x}_\text{original} + \underbrace{MLP(x)}_\text{factual enrichment} \\
+    &=x+ W_2 \phi(W_1x)\\
+    &=x+\sum_{r=1}^{d'} \phi(\langle x, k_r\rangle)v_r
+\end{aligned}
+$$
+
+where $\phi$ is an entry-wise activation like ReLU and
+
+$$
+\mathbb{R}^d \xrightarrow{W_1}\mathbb{R}^{d'}\xrightarrow{W_2}\mathbb{R}^d
+$$
+
+are two matrices (it seems that typically $d'=4d$) with rows $k_r$ and columns $v_r$, respectively.
+
+The form looks similar to a Hopfield update from a bird's-eye view: $W_1$ is a matrix of keys $k_r$, each of which retrieves a value vector $v_r$ weighted by a similarity score based on the inner product $\langle x, k_r\rangle$---so the MLP layer is at least *something* like a single discrete gradient descent step towards memories encoded in the rows and columns of $W_1, W_2$, and thus in the weights of the transformer. In fact, in the special case that $k_r=v_r$, it is exactly a discrete gradient step: taking some integral $\Phi$ of $\phi=\Phi'$ and defining
+
+$$
+F(x) = \sum_r \Phi(\langle x, k_r\rangle)
+$$
+gives $\nabla_x F = \sum_r \phi(\langle x, k_r\rangle)k_r$, whence
+
+$$
+\tilde{x}^\text{MLP} = x + \nabla_x F(x).
+$$
+
+So in some special cases the MLP update also implements a gradient descent step.
+
+The analogy breaks down in the choice of activation:
+
+1. For Hopfield memory and self-attention, the **across-similarity softmax** produces a competition among memories, and thereby restricts the innovation to the convex hull of memories and context tokens.
+2. For MLP layers, the **per-similarity activation** $\phi$ produces no such competition (and in particular is thus faster to evaluate): each $v_r$ enriches $x$ to the extent that it alone is relevant, as measured by $\phi(\langle x, k_r\rangle)$.
+
+Despite these differences, both MLP and self-attention implement something very close to (if not exactly) similarity-based addressable memory retrieval in the style of Hopfield networks; each is therefore something like a discrete gradient step down a scalar potential. They differ in how they score similarity, and whether they aggregate it in a competitive way.
+
+| **Name** | **Short-term** | **Long-term** |
+|:---|:---|:---|
+| Memories reside where? | context window | MLP parameters |
+| Memory character? | contextual memory | persistent prior knowledge |
+| Enriches input with | most important context tokens | any and all relevant facts |
+| Access method | self-attention | MLP product |
+| Update form | $\sum_{s\leq t}\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\bigg) Vx_s$ | $\sum_r \phi(\langle x, k_r\rangle)v_r$ |
+| Similarity score | $\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\bigg)$ | $\langle x, k_r\rangle$ |
+| Aggregation | softmax (competitive) | per-item $\phi$ (non-competitive) |
+
+
+: Two kinds of transformer memory {#tbl-booktabs}
+
+## Loose ends
+
+Hey, Hopfield networks don't have any parameters---how do we train them, or how do they learn? Given a dataset of pairs $(q,y^\mu)\in \mathbb{R}^d\times \mathbb{R}^d$ of prompt/query and desired memory, we would learn a representation where associative retrieval should happen: parametric maps
+
+$$
+K_\theta, Q_\theta: \mathbb{R}^d \to \mathbb{R}^D
+$$
+
+where
+
+$$
+K_\theta(y^\mu)=:\xi^\mu_\theta
+$$
+
+embeds the memories and $Q_\theta$ embeds the prompts; this gives a similarity measure
+
+$$
+S_\theta(q,y^\mu):=\langle Q_\theta(q), K_\theta(y^\mu)\rangle.
+$$
+
+We might also learn a separate $V_\theta$ that retrieves memories, and thus make the learned Hopfield update even closer to self-attention. Finally, putting
+
+$$
+p_\theta(\mu|q):=\frac{e^{\beta S_\theta(q,y^\mu)}}{\sum_\nu e^{\beta S_\theta(q, y^\nu)}}
+$$
+
+we can train the representation $\theta$ by minimizing the cross-entropy loss for data $\{(q_i, y^{\mu_i})\}$:
+
+$$
+L(\theta):=-\sum_i \log p_\theta(y^{\mu_i}|q_i).
+$$
+
+In this sense, for a Hopfield network, both training and retrieval happen through gradient descent:
+
+1. **Training**: $\nabla_\theta L$.
+2. **Retrieval**: $\nabla_x E$, though actually this is done analytically through the discrete update rule.
+
+
