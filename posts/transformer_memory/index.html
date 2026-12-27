@@ -162,7 +162,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#what-is-associative-memory" id="toc-what-is-associative-memory" class="nav-link active" data-scroll-target="#what-is-associative-memory"><span class="header-section-number">1</span> What is associative memory?</a></li>
-  <li><a href="#enter-transformers" id="toc-enter-transformers" class="nav-link" data-scroll-target="#enter-transformers"><span class="header-section-number">2</span> Enter Transformers</a></li>
+  <li><a href="#enter-the-transformer" id="toc-enter-the-transformer" class="nav-link" data-scroll-target="#enter-the-transformer"><span class="header-section-number">2</span> Enter the transformer</a></li>
   <li><a href="#loose-ends" id="toc-loose-ends" class="nav-link" data-scroll-target="#loose-ends"><span class="header-section-number">3</span> Loose ends</a></li>
   </ul>
 </nav>
@@ -256,8 +256,8 @@ E(x) = R(x) - F(S(x,\xi^1), \dots, S(x,\xi^{|\Xi|}))
 <p>where <span class="math inline">\(R\)</span> is a positive regularization/“big bowl” term like <span class="math inline">\(\frac{1}{2}\|x\|^2\)</span> that prevents <span class="math inline">\(-\nabla E\)</span> from pushing <span class="math inline">\(x\)</span> off to infinity, <span class="math inline">\(S\)</span> is a similarity score, and <span class="math inline">\(F\)</span> is a multi-slotted aggregation function within which the similarities compete.</p>
 <p>This is the perspective that we need to steal from the theory of Hopfield networks.</p>
 </section>
-<section id="enter-transformers" class="level2" data-number="2">
-<h2 data-number="2" class="anchored" data-anchor-id="enter-transformers"><span class="header-section-number">2</span> Enter Transformers</h2>
+<section id="enter-the-transformer" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="enter-the-transformer"><span class="header-section-number">2</span> Enter the transformer</h2>
 <p>Compare the discrete update rule above</p>
 <p><span class="math display">\[
 x_{k+1} = \sum_\mu \text{softmax}_\mu\bigg(\beta \langle x_k, \xi^\mu\rangle\bigg) \xi^\mu

@@ -67,6 +67,35 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -136,6 +165,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#undergraduate" id="toc-undergraduate" class="nav-link" data-scroll-target="#undergraduate">Undergraduate:</a></li>
   <li><a href="#graduate" id="toc-graduate" class="nav-link" data-scroll-target="#graduate">Graduate:</a></li>
   </ul></li>
+  <li><a href="#mentorship" id="toc-mentorship" class="nav-link" data-scroll-target="#mentorship">Mentorship</a></li>
   <li><a href="#talk-notes" id="toc-talk-notes" class="nav-link" data-scroll-target="#talk-notes">Talk Notes</a>
   <ul class="collapse">
   <li><a href="#section" id="toc-section" class="nav-link" data-scroll-target="#section">2022</a></li>
@@ -191,9 +221,13 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><a href="files/teaching/M113_Summer_2023_syllabus.pdf">Syllabus</a></li>
 <li><a href="files/teaching/Math_113_Summer_2023_midterm1.pdf">Midterm 1</a>, <a href="files/teaching/Math_113_Summer_2023_midterm2.pdf">midterm 2</a>, and <a href="files/teaching/Math_113_Summer_2023_final.pdf">final</a></li>
-<li>Notes: <a href="files/teaching/groups.pdf">groups</a> [lectures 1-10], <a href="files/teaching/rings.pdf">rings</a> [lectures 11-19], and <a href="files/teaching/fields.pdf">fields</a> [lectures 20-22].</li>
+<li>Lecture notes: <a href="files/teaching/groups.pdf">groups</a> [lectures 1-10], <a href="files/teaching/rings.pdf">rings</a> [lectures 11-19], and <a href="files/teaching/fields.pdf">fields</a> [lectures 20-22].</li>
 </ul>
 </section>
+</section>
+<section id="mentorship" class="level2">
+<h2 class="anchored" data-anchor-id="mentorship">Mentorship</h2>
+<p>As an undergraduate, I benefited tremendously from UT’s directed reading program. As a graduate student, I had the opportunity to experience the program from the side of a mentor. I supervised projects in the following subjects: mirror symmetry, stochastic processes, and Lie groups from differential equations.</p>
 </section>
 <section id="talk-notes" class="level2">
 <h2 class="anchored" data-anchor-id="talk-notes">Talk Notes</h2>
@@ -229,6 +263,7 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="section-4">2018</h3>
 <ul>
 <li><a href="files/talks/Orlov__equivalences_are_Fourier_Mukai_transforms.pdf">Orlov: Equivalences are Fourier-Mukai Transforms</a></li>
+<li><a href="files/talks/Homology_of_Loop_Spaces.pdf">Homology of Loop Spaces</a></li>
 </ul>
 </section>
 <section id="and-before" class="level3">
@@ -238,6 +273,7 @@ ul.task-list li input[type="checkbox"] {
 <li><a href="files/talks/Verdier_Duality_Talk_Fall_2017.pdf">Verdier Duality</a></li>
 <li><a href="files/talks/SAGS__Toric_HRR_theorem.pdf">Toric Hirzebruch-Riemann-Roch</a></li>
 <li><a href="files/talks/Beilinson_Bernstein_Localization.pdf">Beilinson-Bernstein Localization</a></li>
+<li><a href="files/talks/Loop_Groop.pdf">Loops on a Groop: the Morse theory proof that <span class="math inline">\(\pi_2(G)=0\)</span></a></li>
 </ul>
 
 
