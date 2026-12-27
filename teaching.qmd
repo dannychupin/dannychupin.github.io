@@ -21,7 +21,14 @@ You can check out some of the materials from the summer 2023 session here:
 
 - [Syllabus](files/teaching/M113_Summer_2023_syllabus.pdf)
 - [Midterm 1](files/teaching/Math_113_Summer_2023_midterm1.pdf), [midterm 2](files/teaching/Math_113_Summer_2023_midterm2.pdf), and [final](files/teaching/Math_113_Summer_2023_final.pdf)
-- Notes: [groups](files/teaching/groups.pdf) [lectures 1-10], [rings](files/teaching/rings.pdf) [lectures 11-19], and [fields](files/teaching/fields.pdf) [lectures 20-22].
+- Lecture notes: [groups](files/teaching/groups.pdf) [lectures 1-10], [rings](files/teaching/rings.pdf) [lectures 11-19], and [fields](files/teaching/fields.pdf) [lectures 20-22].
+
+
+## Mentorship
+
+As an undergraduate, I benefited tremendously from UT's directed reading program. As a graduate student,
+I had the opportunity to experience the program from the side of a mentor. I supervised projects in the following subjects:
+mirror symmetry, stochastic processes, and Lie groups from differential equations.
 
 
 ## Talk Notes
@@ -46,12 +53,13 @@ Here are a few of mine that got into halfway decent shape.
 
 ### 2018
 - [Orlov: Equivalences are Fourier-Mukai Transforms](files/talks/Orlov__equivalences_are_Fourier_Mukai_transforms.pdf)
+- [Homology of Loop Spaces](files/talks/Homology_of_Loop_Spaces.pdf)
 
 ### 2017 and before
 - [Compactness and Orientability in Seiberg-Witten theory](files/talks/Compactness_and_Orientability_in_Seiberg_Witten_Talk_Fall_2017.pdf)
 - [Verdier Duality](files/talks/Verdier_Duality_Talk_Fall_2017.pdf)
 - [Toric Hirzebruch-Riemann-Roch](files/talks/SAGS__Toric_HRR_theorem.pdf)
 - [Beilinson-Bernstein Localization](files/talks/Beilinson_Bernstein_Localization.pdf)
-
+- [Loops on a Groop: the Morse theory proof that $\pi_2(G)=0$](files/talks/Loop_Groop.pdf)
 
 

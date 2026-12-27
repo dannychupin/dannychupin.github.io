@@ -81,7 +81,7 @@ where $R$ is a positive regularization/"big bowl" term like $\frac{1}{2}\|x\|^2$
 
 This is the perspective that we need to steal from the theory of Hopfield networks.
 
-## Enter Transformers
+## Enter the transformer
 
 Compare the discrete update rule above
 
