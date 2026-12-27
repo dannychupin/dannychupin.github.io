@@ -334,13 +334,13 @@ Table&nbsp;1: Two kinds of transformer memory
 </tr>
 <tr class="even">
 <td style="text-align: left;">Similarity score</td>
-<td style="text-align: left;"><span class="math inline">\(\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\bigg)\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\)</span></td>
 <td style="text-align: left;"><span class="math inline">\(\langle x, k_r\rangle\)</span></td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Aggregation</td>
-<td style="text-align: left;">softmax (competitive)</td>
-<td style="text-align: left;">per-item <span class="math inline">\(\phi\)</span> (non-competitive)</td>
+<td style="text-align: left;">pan-memory softmax (competitive)</td>
+<td style="text-align: left;">per-memory <span class="math inline">\(\phi\)</span> (non-competitive)</td>
 </tr>
 </tbody>
 </table>
@@ -375,6 +375,7 @@ L(\theta):=-\sum_i \log p_\theta(y^{\mu_i}|q_i).
 <li><strong>Training</strong>: <span class="math inline">\(\nabla_\theta L\)</span>.</li>
 <li><strong>Retrieval</strong>: <span class="math inline">\(\nabla_x E\)</span>, though actually this is done analytically through the discrete update rule.</li>
 </ol>
+<p>Lastly, a fun question: why do transformers interleave self-attention and MLP instead of having a deep self-attention stack followed by a deep MLP stack? To the extent that both implement gradient descent steps for a Hopfield network built around their respective kinds of memories, the answer seems natural: it’s for the same reason that when we approximate gradient descent coordinate-wise, we keep returning to coordinates that we’d already descended along before. If separate potentials <span class="math inline">\(E_S, E_L\)</span> govern recall of short-term in <span class="math inline">\(\mathbb{R}^S\)</span> and long-term memories in <span class="math inline">\(\mathbb{R}^L\)</span>, then maybe we should do gradient descent along <span class="math inline">\(E_S+E_L\)</span> over <span class="math inline">\(\mathbb{R}^{S+L}\)</span>, and approximate it by switching up directions of descent—alternating self-attention and MLP. I think this is a nice unifying picture explaining the sensible heuristic that transformers should produce a deep context-fact interplay for predicting the next token.</p>
 
 
 </section>
