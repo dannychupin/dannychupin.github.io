@@ -218,9 +218,12 @@ D_{KL}\left(\text{posterior}(-\mid x_t)\,\|\,\text{prior}\right).
 <li>Look globally at the subset <span class="math inline">\(\{s_0,es_0,\dots,e^Ts_0\}\subset S\)</span> and see if it is congruous with the “shape and extent” of known true trajectories.</li>
 </ol>
 <p>The first part is roughly in the purview of the components of ELBO. The second part is in the purview of <strong>invariants</strong> of <span class="math inline">\((S,e)\)</span>: maps <span class="math inline">\(I:S\to\mathbb{R}^k\)</span> such that <span class="math inline">\(I(es)=I(s)\)</span> for all <span class="math inline">\(s\in S\)</span>.</p>
-<!-- INSERT IMAGE
-![An invariant $I:S\to\mathbb{R}^k$ foliates $S$ by level sets $S_v:=I^{-1}(v)$ that true trajectories must be restricted to: if a true trajectory begins in $S_v$ for some $v$, it must stay in $S_v$. If a sequence $s_{\leq T}$ starts in $s_{\leq t}\subset S_v$ but then jumps into $s_{t+1}\in S_w$ for some $w\neq v$, then $s_{t+1}$ is an anomalous event.](invariant-foliation.png){#fig-invariant-foliation width="70%"}
--->
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="invariant.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>An invariant <span class="math inline">\(I:S\to\mathbb{R}^k\)</span> foliates <span class="math inline">\(S\)</span> by level sets <span class="math inline">\(S_v:=I^{-1}(v)\)</span> that true trajectories must be restricted to: if a true trajectory begins in <span class="math inline">\(S_v\)</span> for some <span class="math inline">\(v\)</span>, it must stay in <span class="math inline">\(S_v\)</span>. If a sequence <span class="math inline">\(s_{\leq T}\)</span> starts in <span class="math inline">\(s_{\leq t}\subset S_v\)</span> but then jumps into <span class="math inline">\(s_{t+1}\in S_w\)</span> for some <span class="math inline">\(w\neq v\)</span>, then <span class="math inline">\(s_{t+1}\)</span> is an anomalous event.</figcaption>
+</figure>
+</div>
 <p>In short: invariants coarse-grain <span class="math inline">\(S\)</span> into submanifolds to which true dynamics restricts, collapsing true trajectories to points.</p>
 <p>It would be great to build some invariants <span class="math inline">\(I\)</span>. Unfortunately, many stupid invariants abound: every constant function is an invariant. So we are really looking for <span class="math inline">\(I\)</span> with two properties:</p>
 <ol type="1">

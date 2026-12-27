@@ -8,7 +8,7 @@
 
 <meta name="dcterms.date" content="2026-12-23">
 
-<title>Rethinking the RL investor: state spaces and direct optimization – Hi, it’s Danny!</title>
+<title>RL investor #1: redesigning with a state space model – Hi, it’s Danny!</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -178,7 +178,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Rethinking the RL investor: state spaces and direct optimization</h1>
+<h1 class="title">RL investor #1: redesigning with a state space model</h1>
   <div class="quarto-categories">
     <div class="quarto-category">Machine Learning</div>
     <div class="quarto-category">Reinforcement Learning</div>
@@ -286,7 +286,12 @@ m_\theta(x_t|z_{\leq t}), \quad t_\theta(z_t|z_{\leq t-1}), \quad q_\phi(z_t|x_t
 <p><span class="math display">\[
 \boxed{a_t \sim \pi_\theta(-|i_t, z_{\leq t})\quad \text{(Attempt \#2)}}
 \]</span></p>
-<p>[INSERT FIGURE!]</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="investor_new.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>The new investor, based on a state space model for the planner, uses the inference network to lift observations <span class="math inline">\(x_t\)</span> to latent states <span class="math inline">\(s_t:=z_{\leq t}\)</span>, which are the true inputs to the policy. Note that the raw observation <span class="math inline">\(x_t\)</span> is still needed to calculate the transition of the agent internal state <span class="math inline">\(i_t\)</span> (<span class="math inline">\(y_t\)</span> in the image).</figcaption>
+</figure>
+</div>
 <p>The state-space conception introduces a strong inductive bias to the problem: to make a decision, the agent must first infer the current state from observation history.</p>
 </section>
 <section id="does-it-make-a-difference-here" class="level3" data-number="2.2">
@@ -462,6 +467,20 @@ b = F(a,\{d_i\}).
 \nabla_ab = \nabla_a f|_a + \sum_{i=1}^k \nabla_ag|_a \cdot d_i.
 \]</span></p>
 <p>This is how <code>.rsample()</code> in PyTorch allows gradients to propagate, while <code>.sample()</code> prohibits them. Knowing when to use each one is very important in the land of variational inference.</p>
+<p>Here is this in action. For a black-box environment of the kind acceptable to PPO, there is no gradient propagation—no right-moving chain of red highlighting—possible through actions, even with a reparametrized policy:</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="black_box.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>No gradient propagation through actions in a black-box environment.</figcaption>
+</figure>
+</div>
+<p>The squiggly arrows mean that the source is a <em>condition</em> for sampling the target; straight arrows mean that the source is a functional determinant of the target. Thus the only option is to differentiate the raw probabilities <span class="math inline">\(p_\theta\)</span> themselves. On the other hand, being able to functionally isolate the source of environmental randomness from the agent’s internal transition permits (with reparametrization) gradients to propagate through actions:</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="know_env.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>Knowledge of functional transitions <span class="math inline">\(F\)</span> and rewards <span class="math inline">\(R\)</span> permit gradients to propagate through the consequences of actions, not just policy probabilities.</figcaption>
+</figure>
+</div>
 </section>
 <section id="references" class="level2" data-number="5">
 <h2 data-number="5" class="anchored" data-anchor-id="references"><span class="header-section-number">5</span> References</h2>

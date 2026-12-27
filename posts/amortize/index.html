@@ -336,6 +336,12 @@ Remark
 </section>
 <section id="amortization" class="level2" data-number="3">
 <h2 data-number="3" class="anchored" data-anchor-id="amortization"><span class="header-section-number">3</span> Amortization</h2>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="amort.png" class="img-fluid figure-img"></p>
+<figcaption>Approximate amortization picks a curve (orange) from a family <span class="math inline">\(\lambda_\phi\)</span> (gray) that approximates the optimal approximation <span class="math inline">\(\lambda^*\)</span> (red; note this can be discontinuous), given an expected future distribution of inputs <span class="math inline">\(\mu\)</span>.</figcaption>
+</figure>
+</div>
 <p>The downside of an approximation scheme is that each new input <span class="math inline">\(x\)</span> will require its own search for an optimal parameter. This is where amortization enters: it tries to approximate the optimal parameter mapping <span class="math inline">\(\lambda^*:X\to \Lambda\)</span> itself by a more computable function.</p>
 <p>To do this, just take some computable parametric family <span class="math inline">\(\lambda:\Phi \to \text{Maps}(X, \Lambda)\)</span>, and some expected distribution <span class="math inline">\(x\sim \mu\)</span> of future queries, and look for</p>
 <p><span class="math display">\[

@@ -8,7 +8,7 @@
 
 <meta name="dcterms.date" content="2026-11-23">
 
-<title>Transformers have two kinds of memory – Hi, it’s Danny!</title>
+<title>Transformers remember through gradient descent – Hi, it’s Danny!</title>
 <style>
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
@@ -172,9 +172,10 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Transformers have two kinds of memory</h1>
+<h1 class="title">Transformers remember through gradient descent</h1>
   <div class="quarto-categories">
     <div class="quarto-category">Machine Learning</div>
+    <div class="quarto-category">Transformers</div>
   </div>
   </div>
 
@@ -198,9 +199,15 @@ window.Quarto = {
 </header>
 
 
-<p>Transformers store long-term memories in the parameters of their MLP layers, and short-term memories in their context windows. Self-attention is the mechanism that collects short-term memories that are relevant to the current token, and maps exactly onto a gradient step for associative recall in a Hopfield network.</p>
+<p>Transformers store two kinds of memory: they store long-term memories in the parameters of their MLP layers, and short-term memories in their context windows. Self-attention is the mechanism that collects short-term memories that are relevant to the current token, and maps exactly onto a gradient step for associative recall in a Hopfield network. In certain cases, the MLP layer also implements such a gradient step.</p>
 <section id="what-is-associative-memory" class="level2" data-number="1">
 <h2 data-number="1" class="anchored" data-anchor-id="what-is-associative-memory"><span class="header-section-number">1</span> What is associative memory?</h2>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="energy.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>Associative memory from Hopfield networks.</figcaption>
+</figure>
+</div>
 <p>Let <span class="math inline">\(\Xi:=\{\xi^\mu\}\subset \mathbb{R}^D\)</span> be a collection of <strong>memories</strong>. A process of <strong>associative recall</strong> might look like a map</p>
 <p><span class="math display">\[
 \mathbb{R}^D \to \Xi
@@ -259,7 +266,13 @@ x_{k+1} = \sum_\mu \text{softmax}_\mu\bigg(\beta \langle x_k, \xi^\mu\rangle\big
 <p><span class="math display">\[
 \tilde{x}^\text{attn}_t = \underbrace{x_t}_\text{original} + \underbrace{\sum_{s\leq t}\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t, Kx_s\rangle\bigg) Vx_s}_\text{contextual enrichment}.
 \]</span></p>
-<p>It looks like the Hopfield update of <span class="math inline">\(x_k\)</span> consists of memories <span class="math inline">\(\xi^\mu\)</span> attending to <span class="math inline">\(x_k\)</span>. I find the obverse more interesting: <strong>self-attended contextual enrichment of <span class="math inline">\(x_t\)</span> is a single discrete gradient descent step</strong> down an energy functional very similar to <span class="math inline">\(E\)</span> that is locally quadratic around <span class="math inline">\(x_{s\leq t}\)</span>. As above, the softmax means that the prior tokens compete: contextual enrichment works within a “total attention budget” of <span class="math inline">\(1\)</span> that it splits across all previous tokens[^1].</p>
+<p>It looks like the Hopfield update of <span class="math inline">\(x_k\)</span> consists of memories <span class="math inline">\(\xi^\mu\)</span> attending to <span class="math inline">\(x_k\)</span>. I find the obverse more interesting: <strong>self-attended contextual enrichment of <span class="math inline">\(x_t\)</span> is a single discrete gradient descent step</strong> down an energy functional very similar to <span class="math inline">\(E\)</span> that is locally quadratic around <span class="math inline">\(x_{s\leq t}\)</span>. As above, the softmax means that the prior tokens compete: contextual enrichment works within a “total attention budget” of <span class="math inline">\(1\)</span> that it splits across all previous tokens.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="sa_mlp.png" class="img-fluid figure-img" style="width:70.0%"></p>
+<figcaption>Self-attention and MLP layers in one transformer block. Current token <span class="math inline">\(x_t\)</span> attends to everything in orange: all previous context tokens (length axis), and all prior memories (depth axis).</figcaption>
+</figure>
+</div>
 <p>Transformers alternate self-attention and MLP layers. Do the MLP layers admit a similar interpretation in terms of associative memory? Well,</p>
 <p><span class="math display">\[
 \begin{aligned}
@@ -281,7 +294,7 @@ F(x) = \sum_r \Phi(\langle x, k_r\rangle)
 \tilde{x}^\text{MLP} = x + \nabla_x F(x).
 \]</span></p>
 <p>So in some special cases the MLP update also implements a gradient descent step.</p>
-<p>The analogy breaks down in the choice of activation:</p>
+<p>The parallelism breaks down in the way memories are aggregated:</p>
 <ol type="1">
 <li>For Hopfield memory and self-attention, the <strong>across-similarity softmax</strong> produces a competition among memories, and thereby restricts the innovation to the convex hull of memories and context tokens.</li>
 <li>For MLP layers, the <strong>per-similarity activation</strong> <span class="math inline">\(\phi\)</span> produces no such competition (and in particular is thus faster to evaluate): each <span class="math inline">\(v_r\)</span> enriches <span class="math inline">\(x\)</span> to the extent that it alone is relevant, as measured by <span class="math inline">\(\phi(\langle x, k_r\rangle)\)</span>.</li>
