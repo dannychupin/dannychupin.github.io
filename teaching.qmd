@@ -21,7 +21,7 @@ You can check out some of the materials from the summer 2023 session here:
 
 - [Syllabus](files/teaching/M113_Summer_2023_syllabus.pdf)
 - [Midterm 1](files/teaching/Math_113_Summer_2023_midterm1.pdf), [midterm 2](files/teaching/Math_113_Summer_2023_midterm2.pdf), and [final](files/teaching/Math_113_Summer_2023_final.pdf)
-- Notes [coming soon]
+- Notes: [groups](files/teaching/groups.pdf) [lectures 1-10], [rings](files/teaching/rings.pdf) [lectures 11-19], and [fields](files/teaching/fields.pdf) [lectures 20-22].
 
 
 ## Talk Notes
