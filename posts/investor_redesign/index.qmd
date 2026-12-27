@@ -1,5 +1,5 @@
 ---
-title: "Rethinking the RL investor: state spaces and direct optimization"
+title: "RL investor #1: redesigning with a state space model"
 date: "2026-12-23"
 categories: [Machine Learning, Reinforcement Learning, Mathematics]
 toc: true
@@ -125,7 +125,7 @@ $$
 \boxed{a_t \sim \pi_\theta(-|i_t, z_{\leq t})\quad \text{(Attempt \#2)}}
 $$
 
-[INSERT FIGURE!]
+![The new investor, based on a state space model for the planner, uses the inference network to lift observations $x_t$ to latent states $s_t:=z_{\leq t}$, which are the true inputs to the policy. Note that the raw observation $x_t$ is still needed to calculate the transition of the agent internal state $i_t$ ($y_t$ in the image).](investor_new.png){width="70%"}
 
 The state-space conception introduces a strong inductive bias to the problem: to make a decision, the agent must first infer the current state from observation history.
 
@@ -297,6 +297,13 @@ $$
 
 This is how `.rsample()` in PyTorch allows gradients to propagate, while `.sample()` prohibits them. Knowing when to use each one is very important in the land of variational inference.
 
+Here is this in action. For a black-box environment of the kind acceptable to PPO, there is no gradient propagation---no right-moving chain of red highlighting---possible through actions, even with a reparametrized policy:
+
+![No gradient propagation through actions in a black-box environment.](black_box.png){width="70%"}
+
+The squiggly arrows mean that the source is a *condition* for sampling the target; straight arrows mean that the source is a functional determinant of the target. Thus the only option is to differentiate the raw probabilities $p_\theta$ themselves. On the other hand, being able to functionally isolate the source of environmental randomness from the agent's internal transition permits (with reparametrization) gradients to propagate through actions:
+
+![Knowledge of functional transitions $F$ and rewards $R$ permit gradients to propagate through the consequences of actions, not just policy probabilities.](know_env.png){width="70%"}
 
 ## References
 

@@ -122,6 +122,8 @@ The key thing to remember for both cases: this $J$ must be cheap to evaluate!
 
 ## Amortization
 
+![Approximate amortization picks a curve (orange) from a family $\lambda_\phi$ (gray) that approximates the optimal approximation $\lambda^*$ (red; note this can be discontinuous), given an expected future distribution of inputs $\mu$.](amort.png)
+
 The downside of an approximation scheme is that each new input $x$ will require its own search for an optimal parameter. This is where amortization enters: it tries to approximate the optimal parameter mapping $\lambda^*:X\to \Lambda$ itself by a more computable function.
 
 To do this, just take some computable parametric family $\lambda:\Phi \to \text{Maps}(X, \Lambda)$, and some expected distribution $x\sim \mu$ of future queries, and look for

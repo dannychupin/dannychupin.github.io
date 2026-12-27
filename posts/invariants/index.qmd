@@ -27,9 +27,7 @@ Let $S$ be a state space with discrete evolution $e:S\to S$; assume $e$ is deter
 
 The first part is roughly in the purview of the components of ELBO. The second part is in the purview of **invariants** of $(S,e)$: maps $I:S\to\mathbb{R}^k$ such that $I(es)=I(s)$ for all $s\in S$.
 
-<!-- INSERT IMAGE
-![An invariant $I:S\to\mathbb{R}^k$ foliates $S$ by level sets $S_v:=I^{-1}(v)$ that true trajectories must be restricted to: if a true trajectory begins in $S_v$ for some $v$, it must stay in $S_v$. If a sequence $s_{\leq T}$ starts in $s_{\leq t}\subset S_v$ but then jumps into $s_{t+1}\in S_w$ for some $w\neq v$, then $s_{t+1}$ is an anomalous event.](invariant-foliation.png){#fig-invariant-foliation width="70%"}
--->
+![An invariant $I:S\to\mathbb{R}^k$ foliates $S$ by level sets $S_v:=I^{-1}(v)$ that true trajectories must be restricted to: if a true trajectory begins in $S_v$ for some $v$, it must stay in $S_v$. If a sequence $s_{\leq T}$ starts in $s_{\leq t}\subset S_v$ but then jumps into $s_{t+1}\in S_w$ for some $w\neq v$, then $s_{t+1}$ is an anomalous event.](invariant.png){width="70%"}
 
 In short: invariants coarse-grain $S$ into submanifolds to which true dynamics restricts, collapsing true trajectories to points.
 
