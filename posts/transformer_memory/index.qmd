@@ -140,8 +140,8 @@ Despite these differences, both MLP and self-attention implement something very 
 | Enriches input with | most important context tokens | any and all relevant facts |
 | Access method | self-attention | MLP product |
 | Update form | $\sum_{s\leq t}\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\bigg) Vx_s$ | $\sum_r \phi(\langle x, k_r\rangle)v_r$ |
-| Similarity score | $\text{softmax}_s\bigg(\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle\bigg)$ | $\langle x, k_r\rangle$ |
-| Aggregation | softmax (competitive) | per-item $\phi$ (non-competitive) |
+| Similarity score | $\frac{1}{\sqrt{d}}\langle Qx_t,Kx_s\rangle$ | $\langle x, k_r\rangle$ |
+| Aggregation | pan-memory softmax (competitive) | per-memory $\phi$ (non-competitive) |
 
 
 : Two kinds of transformer memory {#tbl-booktabs}
@@ -183,4 +183,4 @@ In this sense, for a Hopfield network, both training and retrieval happen throug
 1. **Training**: $\nabla_\theta L$.
 2. **Retrieval**: $\nabla_x E$, though actually this is done analytically through the discrete update rule.
 
-
+Lastly, a fun question: why do transformers interleave self-attention and MLP instead of having a deep self-attention stack followed by a deep MLP stack?  To the extent that both implement gradient descent steps for a Hopfield network built around their respective kinds of memories, the answer seems natural: it's for the same reason that when we approximate gradient descent coordinate-wise, we keep returning to coordinates that we'd already descended along before. If separate potentials $E_S, E_L$ govern recall of short-term in $\mathbb{R}^S$ and long-term memories in $\mathbb{R}^L$, then maybe we should do gradient descent along $E_S+E_L$ over $\mathbb{R}^{S+L}$, and approximate it by switching up directions of descent---alternating self-attention and MLP. I think this is a nice unifying picture explaining the sensible heuristic that transformers should produce a deep context-fact interplay for predicting the next token.
